@@ -1,0 +1,67 @@
+# Voryn Real Data Ingestion Configuration
+
+sources:
+  comtrade:
+    active: true
+    rate_limit: 1.0
+    timeout: 30
+    retry_attempts: 3
+    
+  sec:
+    active: true
+    rate_limit: 0.1  # 10 requests per 100 seconds
+    timeout: 30
+    retry_attempts: 3
+    
+  eia:
+    active: true
+    rate_limit: 1.0
+    timeout: 30
+    retry_attempts: 3
+    
+  eiti:
+    active: true
+    rate_limit: 0.5
+    timeout: 30
+    retry_attempts: 3
+    
+  viirs:
+    active: true
+    rate_limit: 0.5
+    timeout: 60
+    retry_attempts: 3
+    
+  opencorporates:
+    active: true
+    rate_limit: 1.0
+    timeout: 30
+    retry_attempts: 3
+
+storage:
+  raw_data_path: "data/raw"
+  cache_path: "data/cache"
+  s3_bucket: null
+  s3_prefix: "ingestion"
+
+monitoring:
+  prometheus_port: 9090
+  log_level: "INFO"
+  structured_logging: true
+
+# Database configuration
+database:
+  host: "localhost"
+  port: 5432
+  name: "voryn"
+  user: "voryn"
+  password: null  # Set via environment variable
+
+# Celery configuration
+celery:
+  broker_url: "redis://localhost:6379/0"
+  result_backend: "redis://localhost:6379/0"
+  task_serializer: "json"
+  result_serializer: "json"
+  accept_content: ["json"]
+  timezone: "UTC"
+  enable_utc: true

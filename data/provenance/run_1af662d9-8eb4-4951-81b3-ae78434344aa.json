@@ -1,0 +1,12 @@
+{
+  "run_id": "1af662d9-8eb4-4951-81b3-ae78434344aa",
+  "source": "real_data_ingestion",
+  "started_at": "2025-10-17T22:52:14.189998",
+  "completed_at": "2025-10-17T22:52:14.191206",
+  "status": "completed",
+  "notes": null,
+  "records_processed": "failed",
+  "records_failed": "'ProvenanceTracker' object has no attribute 'get_current_provenance'",
+  "raw_blob_path": null,
+  "error_message": null
+}

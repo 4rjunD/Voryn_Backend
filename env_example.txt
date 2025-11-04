@@ -1,0 +1,42 @@
+# Voryn Configuration Environment Variables
+# Copy this file to .env and modify as needed
+
+# Data Processing
+DEFAULT_ENCODING=utf-8
+MAX_FILE_SIZE_MB=100
+CHUNK_SIZE=10000
+
+# Entity Resolution
+FUZZY_THRESHOLD=0.85
+MAX_ENTITY_CANDIDATES=10
+
+# Model Settings
+CV_FOLDS=5
+TEST_SIZE=0.2
+RANDOM_STATE=42
+
+# Tax Computation
+DEFAULT_TAX_RATE=0.25
+CONFIDENCE_THRESHOLD=0.7
+DISCREPANCY_THRESHOLD=0.1
+
+# Output Settings
+OUTPUT_FORMATS=csv,json,pdf
+REPORT_TEMPLATE=templates/english_report.html
+
+# Logging
+LOG_LEVEL=INFO
+LOG_FILE=logs/voryn.log
+
+# API Settings
+API_HOST=0.0.0.0
+API_PORT=8000
+API_WORKERS=1
+
+# Database (for production)
+DATABASE_URL=sqlite:///voryn.db
+
+# External APIs (if available)
+NIGHT_LIGHTS_API_KEY=
+MOBILITY_API_KEY=
+WEB_TRAFFIC_API_KEY=

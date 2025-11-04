@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ company_name }} — {{ period }} Discrepancy Analysis</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 40px; 
+            line-height: 1.6;
+            color: #333;
+        }
+        .header { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px; 
+            border-radius: 10px; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 2.2em;
+        }
+        .summary { 
+            background-color: #e8f4fd; 
+            padding: 20px; 
+            margin: 25px 0; 
+            border-left: 5px solid #2196F3; 
+            border-radius: 5px;
+        }
+        .metrics { 
+            background-color: #f9f9f9; 
+            padding: 20px; 
+            margin: 25px 0; 
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .drivers { 
+            background-color: #fff3cd; 
+            padding: 20px; 
+            margin: 25px 0; 
+            border-left: 5px solid #ffc107; 
+            border-radius: 5px;
+        }
+        .data-quality { 
+            background-color: #d1ecf1; 
+            padding: 20px; 
+            margin: 25px 0; 
+            border-left: 5px solid #17a2b8; 
+            border-radius: 5px;
+        }
+        .caveats { 
+            background-color: #f8d7da; 
+            padding: 20px; 
+            margin: 25px 0; 
+            border-left: 5px solid #dc3545; 
+            border-radius: 5px;
+        }
+        .next-steps { 
+            background-color: #d4edda; 
+            padding: 20px; 
+            margin: 25px 0; 
+            border-left: 5px solid #28a745; 
+            border-radius: 5px;
+        }
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin: 15px 0; 
+            background: white;
+            border-radius: 5px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        th, td { 
+            border: 1px solid #ddd; 
+            padding: 12px; 
+            text-align: left; 
+        }
+        th { 
+            background-color: #f2f2f2; 
+            font-weight: bold;
+            color: #333;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .metric-value { 
+            font-weight: bold; 
+            color: #2c3e50; 
+            font-size: 1.1em;
+        }
+        .high-risk { 
+            color: #e74c3c; 
+            font-weight: bold; 
+            background-color: #fdf2f2;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+        .medium-risk { 
+            color: #f39c12; 
+            font-weight: bold; 
+            background-color: #fef9e7;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+        .low-risk { 
+            color: #27ae60; 
+            font-weight: bold; 
+            background-color: #f0f9ff;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+        .confidence-level {
+            font-weight: bold;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        .confidence-high {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .confidence-medium {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        .confidence-low {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        h2 {
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+        h3 {
+            color: #34495e;
+            margin-top: 20px;
+        }
+        ul {
+            padding-left: 20px;
+        }
+        li {
+            margin-bottom: 8px;
+        }
+        .footer {
+            margin-top: 40px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            text-align: center;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>{{ company_name }} — {{ period }} Discrepancy Analysis</h1>
+        <p><strong>Generated:</strong> {{ generation_date }}</p>
+        <p><strong>Jurisdiction:</strong> {{ jurisdiction }}</p>
+        <p><strong>Tax Rules Version:</strong> {{ tax_rules_version }}</p>
+    </div>
+    
+    <div class="summary">
+        <h2>Executive Summary</h2>
+        <p>In {{ period }}, we estimate revenue of <span class="metric-value">{{ estimated_revenue }}</span> ± {{ prediction_interval }}. 
+        Applying {{ jurisdiction }} rules version {{ tax_rules_version }}, expected tax is <span class="metric-value">{{ expected_tax }}</span>. 
+        Reported tax was <span class="metric-value">{{ reported_tax }}</span>. 
+        The estimated tax gap is <span class="metric-value">{{ tax_gap }}</span> ({{ gap_direction }}). 
+        Confidence is <span class="confidence-level confidence-{{ confidence_level.lower() }}">{{ confidence_level }}</span> because {{ confidence_reason }}.</p>
+    </div>
+    
+    <div class="metrics">
+        <h2>Key Metrics</h2>
+        <table>
+            <tr><th>Metric</th><th>Value</th><th>Confidence</th></tr>
+            <tr><td>Estimated Revenue</td><td class="metric-value">{{ estimated_revenue }}</td><td>{{ revenue_confidence }}</td></tr>
+            <tr><td>Expected Tax</td><td class="metric-value">{{ expected_tax }}</td><td>{{ tax_confidence }}</td></tr>
+            <tr><td>Reported Tax</td><td class="metric-value">{{ reported_tax }}</td><td>{{ reported_confidence }}</td></tr>
+            <tr><td>Tax Gap</td><td class="metric-value">{{ tax_gap }}</td><td>{{ gap_confidence }}</td></tr>
+            <tr><td>Discrepancy Score</td><td class="metric-value">{{ discrepancy_score }}</td><td>{{ score_confidence }}</td></tr>
+        </table>
+    </div>
+    
+    <div class="drivers">
+        <h2>How it was calculated</h2>
+        <p>We combined sector-specific models with external activity signals including {{ signal_list }}. 
+        The largest drivers that increased the estimate were {{ positive_drivers }}. 
+        The largest drivers that decreased it were {{ negative_drivers }}.</p>
+        
+        <h3>Top Positive Drivers</h3>
+        <ul>
+        {% for driver in top_positive_drivers %}
+            <li><strong>{{ driver.name }}</strong>: {{ driver.impact }} ({{ driver.attribution }})</li>
+        {% endfor %}
+        </ul>
+        
+        <h3>Top Negative Drivers</h3>
+        <ul>
+        {% for driver in top_negative_drivers %}
+            <li><strong>{{ driver.name }}</strong>: {{ driver.impact }} ({{ driver.attribution }})</li>
+        {% endfor %}
+        </ul>
+    </div>
+    
+    <div class="data-quality">
+        <h2>Data Quality</h2>
+        <p>Coverage {{ data_coverage }}%; last update {{ last_update }}; entity matched via {{ entity_match_fields }}.</p>
+        
+        <h3>Data Sources Used</h3>
+        <ul>
+        {% for source in data_sources %}
+            <li><strong>{{ source.name }}</strong>: {{ source.coverage }}% coverage, {{ source.recency }} days old</li>
+        {% endfor %}
+        </ul>
+    </div>
+    
+    <div class="caveats">
+        <h2>Caveats</h2>
+        <ul>
+        {% for caveat in caveats %}
+            <li>{{ caveat }}</li>
+        {% endfor %}
+        </ul>
+    </div>
+    
+    <div class="next-steps">
+        <h2>Next Steps</h2>
+        <ul>
+        {% for step in next_steps %}
+            <li>{{ step }}</li>
+        {% endfor %}
+        </ul>
+    </div>
+    
+    <div class="footer">
+        <p>Generated by Voryn Under-Reporting Detection Agent</p>
+        <p>This report is for analysis purposes only and should not be considered as definitive tax advice.</p>
+    </div>
+</body>
+</html>

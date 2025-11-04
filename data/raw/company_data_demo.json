@@ -1,0 +1,158 @@
+[
+  {
+    "id": "NIG001",
+    "name": "Nigerian National Petroleum Corporation",
+    "sector": "Oil & Gas",
+    "riskLevel": "high",
+    "estimatedRevenue": 45000000000,
+    "reportedTax": 9000000000,
+    "expectedTax": 13500000000,
+    "taxGap": 4500000000,
+    "discrepancyScore": 0.85,
+    "location": {
+      "lat": 9.0765,
+      "lng": 7.3986
+    },
+    "country": "Nigeria",
+    "analysis": {
+      "simple": "Risk level: high due to tax gap of $4,500,000,000",
+      "complex": "Advanced analysis shows 85% risk score based on revenue discrepancies and external signals.",
+      "reasons": [
+        "Tax gap: $4,500,000,000",
+        "Discrepancy score: 0.85",
+        "Revenue: $45,000,000,000",
+        "Expected tax: $13,500,000,000"
+      ]
+    }
+  },
+  {
+    "id": "ANG001",
+    "name": "Sonangol",
+    "sector": "Oil & Gas",
+    "riskLevel": "medium",
+    "estimatedRevenue": 32000000000,
+    "reportedTax": 8000000000,
+    "expectedTax": 9600000000,
+    "taxGap": 1600000000,
+    "discrepancyScore": 0.65,
+    "location": {
+      "lat": -8.839,
+      "lng": 13.2894
+    },
+    "country": "Angola",
+    "analysis": {
+      "simple": "Risk level: medium due to tax gap of $1,600,000,000",
+      "complex": "Advanced analysis shows 65% risk score based on revenue discrepancies and external signals.",
+      "reasons": [
+        "Tax gap: $1,600,000,000",
+        "Discrepancy score: 0.65",
+        "Revenue: $32,000,000,000",
+        "Expected tax: $9,600,000,000"
+      ]
+    }
+  },
+  {
+    "id": "SAF001",
+    "name": "Sasol Limited",
+    "sector": "Oil & Gas",
+    "riskLevel": "low",
+    "estimatedRevenue": 18000000000,
+    "reportedTax": 5400000000,
+    "expectedTax": 5400000000,
+    "taxGap": 0,
+    "discrepancyScore": 0.15,
+    "location": {
+      "lat": -26.2041,
+      "lng": 28.0473
+    },
+    "country": "South Africa",
+    "analysis": {
+      "simple": "Risk level: low due to tax gap of $0",
+      "complex": "Advanced analysis shows 15% risk score based on revenue discrepancies and external signals.",
+      "reasons": [
+        "Tax gap: $0",
+        "Discrepancy score: 0.15",
+        "Revenue: $18,000,000,000",
+        "Expected tax: $5,400,000,000"
+      ]
+    }
+  },
+  {
+    "id": "GHA001",
+    "name": "Ghana National Petroleum Corporation",
+    "sector": "Oil & Gas",
+    "riskLevel": "low",
+    "estimatedRevenue": 8500000000,
+    "reportedTax": 2550000000,
+    "expectedTax": 2550000000,
+    "taxGap": 0,
+    "discrepancyScore": 0.25,
+    "location": {
+      "lat": 5.6037,
+      "lng": -0.187
+    },
+    "country": "Ghana",
+    "analysis": {
+      "simple": "Risk level: low due to tax gap of $0",
+      "complex": "Advanced analysis shows 25% risk score based on revenue discrepancies and external signals.",
+      "reasons": [
+        "Tax gap: $0",
+        "Discrepancy score: 0.25",
+        "Revenue: $8,500,000,000",
+        "Expected tax: $2,550,000,000"
+      ]
+    }
+  },
+  {
+    "id": "KEN001",
+    "name": "Kenya Pipeline Company",
+    "sector": "Oil & Gas",
+    "riskLevel": "low",
+    "estimatedRevenue": 4200000000,
+    "reportedTax": 1260000000,
+    "expectedTax": 1260000000,
+    "taxGap": 0,
+    "discrepancyScore": 0.2,
+    "location": {
+      "lat": -1.2921,
+      "lng": 36.8219
+    },
+    "country": "Kenya",
+    "analysis": {
+      "simple": "Risk level: low due to tax gap of $0",
+      "complex": "Advanced analysis shows 20% risk score based on revenue discrepancies and external signals.",
+      "reasons": [
+        "Tax gap: $0",
+        "Discrepancy score: 0.20",
+        "Revenue: $4,200,000,000",
+        "Expected tax: $1,260,000,000"
+      ]
+    }
+  },
+  {
+    "id": "TAN001",
+    "name": "Tanzania Petroleum Development Corporation",
+    "sector": "Oil & Gas",
+    "riskLevel": "low",
+    "estimatedRevenue": 2800000000,
+    "reportedTax": 840000000,
+    "expectedTax": 840000000,
+    "taxGap": 0,
+    "discrepancyScore": 0.1,
+    "location": {
+      "lat": -6.7924,
+      "lng": 39.2083
+    },
+    "country": "Tanzania",
+    "analysis": {
+      "simple": "Risk level: low due to tax gap of $0",
+      "complex": "Advanced analysis shows 10% risk score based on revenue discrepancies and external signals.",
+      "reasons": [
+        "Tax gap: $0",
+        "Discrepancy score: 0.10",
+        "Revenue: $2,800,000,000",
+        "Expected tax: $840,000,000"
+      ]
+    }
+  }
+]

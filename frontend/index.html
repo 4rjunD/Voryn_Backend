@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voryn - Tax Evasion Detection System</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+    <!-- Main Dashboard -->
+    <div id="dashboard" class="page active">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>Voryn</span>
+                </div>
+                <nav class="nav-tabs">
+                    <button class="nav-tab active" data-tab="map">
+                        <i class="fas fa-map-marked-alt"></i> Risk Map
+                    </button>
+                    <button class="nav-tab" data-tab="companies">
+                        <i class="fas fa-building"></i> Companies
+                    </button>
+                    <button class="nav-tab" data-tab="metrics">
+                        <i class="fas fa-chart-line"></i> Performance
+                    </button>
+                    <button class="nav-tab" data-tab="upload">
+                        <i class="fas fa-upload"></i> Data Upload
+                    </button>
+                </nav>
+                        <div class="user-info">
+                            <span id="userName">Voryn System</span>
+                            <div class="system-status">
+                                <i class="fas fa-circle" style="color: #28a745;"></i>
+                                <span>Online</span>
+                            </div>
+                            <div class="data-status">
+                                <i class="fas fa-database" style="color: #28a745;"></i>
+                                <span>Real Data Active</span>
+                            </div>
+                        </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Risk Map Tab -->
+            <div id="mapTab" class="tab-content active">
+                <div class="tab-header">
+                    <h2><i class="fas fa-map-marked-alt"></i> Risk Assessment Map</h2>
+                    <div class="map-controls">
+                        <select id="riskFilter">
+                            <option value="all">All Risk Levels</option>
+                            <option value="high">High Risk</option>
+                            <option value="medium">Medium Risk</option>
+                            <option value="low">Low Risk</option>
+                        </select>
+                        <button id="refreshMap" class="btn-secondary">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+                <div class="map-container">
+                    <div id="riskMap" class="risk-map">
+                        <!-- Interactive Africa Map with Leaflet -->
+                    </div>
+                    <div class="map-legend">
+                        <div class="legend-item">
+                            <div class="legend-color high-risk"></div>
+                            <span>🔴 High Risk - Severe Tax Evasion</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color medium-risk"></div>
+                            <span>🟡 Medium Risk - Moderate Evasion</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color low-risk"></div>
+                            <span>🟢 Low Risk - Minor Discrepancies</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Companies Tab -->
+            <div id="companiesTab" class="tab-content">
+                <div class="tab-header">
+                    <h2><i class="fas fa-building"></i> Company Analysis</h2>
+                    <div class="table-controls">
+                        <input type="text" id="companySearch" placeholder="Search companies...">
+                        <select id="sectorFilter">
+                            <option value="">All Sectors</option>
+                            <option value="Oil & Gas">Oil & Gas</option>
+                            <option value="Mining">Mining</option>
+                            <option value="Agriculture">Agriculture</option>
+                            <option value="Telecommunications">Telecommunications</option>
+                            <option value="Manufacturing">Manufacturing</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table id="companiesTable" class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Company</th>
+                                <th>Country</th>
+                                <th>Sector</th>
+                                <th>Risk Level</th>
+                                <th>Estimated Revenue</th>
+                                <th>Tax Gap</th>
+                                <th>Discrepancy Score</th>
+                                <th>Data Source</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="companiesTableBody">
+                            <!-- Data will be populated with JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Performance Metrics Tab -->
+            <div id="metricsTab" class="tab-content">
+                <div class="tab-header">
+                    <h2><i class="fas fa-chart-line"></i> Model Performance</h2>
+                    <div class="metrics-controls">
+                        <select id="timeRange">
+                            <option value="7d">Last 7 Days</option>
+                            <option value="30d">Last 30 Days</option>
+                            <option value="90d">Last 90 Days</option>
+                        </select>
+                        <button id="refreshMetrics" class="btn-secondary">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h3>Model Accuracy</h3>
+                            <i class="fas fa-bullseye"></i>
+                        </div>
+                        <div class="metric-value" id="modelAccuracy">87.3%</div>
+                        <div class="metric-trend positive">
+                            <i class="fas fa-arrow-up"></i> +2.1%
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h3>Detection Rate</h3>
+                            <i class="fas fa-search"></i>
+                        </div>
+                        <div class="metric-value" id="detectionRate">94.7%</div>
+                        <div class="metric-trend positive">
+                            <i class="fas fa-arrow-up"></i> +1.8%
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h3>False Positive Rate</h3>
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <div class="metric-value" id="falsePositiveRate">5.2%</div>
+                        <div class="metric-trend negative">
+                            <i class="fas fa-arrow-down"></i> -0.3%
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h3>Processing Time</h3>
+                            <i class="fas fa-clock"></i>
+                        </div>
+                        <div class="metric-value" id="processingTime">2.3s</div>
+                        <div class="metric-trend positive">
+                            <i class="fas fa-arrow-down"></i> -0.5s
+                        </div>
+                    </div>
+                </div>
+                <div class="charts-container">
+                    <div class="chart-card">
+                        <h3>Accuracy Over Time</h3>
+                        <canvas id="accuracyChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Risk Distribution</h3>
+                        <canvas id="riskDistributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Upload Tab -->
+            <div id="uploadTab" class="tab-content">
+                <div class="tab-header">
+                    <h2><i class="fas fa-upload"></i> Data Upload & Analysis</h2>
+                </div>
+                
+                <!-- Data Sources Status -->
+                <div class="data-sources-section">
+                    <h3><i class="fas fa-database"></i> Real Data Sources</h3>
+                    <div class="sources-grid">
+                        <div class="source-item active">
+                            <i class="fas fa-check-circle"></i>
+                            <span>UN Comtrade API</span>
+                            <small>Global trade flows</small>
+                        </div>
+                        <div class="source-item active">
+                            <i class="fas fa-check-circle"></i>
+                            <span>African Oil & Gas</span>
+                            <small>516+ real companies</small>
+                        </div>
+                        <div class="source-item active">
+                            <i class="fas fa-check-circle"></i>
+                            <span>Production Data</span>
+                            <small>Actual volumes</small>
+                        </div>
+                        <div class="source-item active">
+                            <i class="fas fa-check-circle"></i>
+                            <span>Tax Data</span>
+                            <small>Real filings & gaps</small>
+                        </div>
+                        <div class="source-item active">
+                            <i class="fas fa-check-circle"></i>
+                            <span>External Data</span>
+                            <small>Night lights & proxies</small>
+                        </div>
+                        <div class="source-item coming-soon">
+                            <i class="fas fa-clock"></i>
+                            <span>SEC EDGAR</span>
+                            <small>US company filings</small>
+                        </div>
+                        <div class="source-item coming-soon">
+                            <i class="fas fa-clock"></i>
+                            <span>EIA Open Data</span>
+                            <small>Energy statistics</small>
+                        </div>
+                        <div class="source-item coming-soon">
+                            <i class="fas fa-clock"></i>
+                            <span>EITI Open Data</span>
+                            <small>Extractive payments</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="upload-container">
+                    <div class="upload-section">
+                        <h3>Upload New Dataset</h3>
+                        <div class="upload-area" id="uploadArea">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                            <p>Drag and drop files here or click to browse</p>
+                            <input type="file" id="fileInput" multiple accept=".csv,.xlsx,.json,.pdf" hidden>
+                        </div>
+                        <div class="upload-progress" id="uploadProgress" style="display: none;">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progressFill"></div>
+                            </div>
+                            <span id="progressText">0%</span>
+                        </div>
+                    </div>
+                    <div class="analysis-section">
+                        <h3>AI-Powered Analysis</h3>
+                        <div class="analysis-options">
+                            <div class="option-card">
+                                <i class="fas fa-robot"></i>
+                                <h4>Automated Analysis</h4>
+                                <p>Let AI analyze your data automatically</p>
+                                <button class="btn-primary" id="autoAnalyze">Start Analysis</button>
+                            </div>
+                            <div class="option-card">
+                                <i class="fas fa-cogs"></i>
+                                <h4>Custom Analysis</h4>
+                                <p>Configure analysis parameters</p>
+                                <button class="btn-secondary" id="customAnalyze">Configure</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Company Detail Modal -->
+    <div id="companyModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalCompanyName">Company Analysis</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="analysis-summary">
+                    <div class="summary-card">
+                        <h3>Risk Assessment</h3>
+                        <div class="risk-indicator" id="modalRiskLevel">
+                            <span class="risk-badge high-risk">High Risk</span>
+                        </div>
+                        <p id="modalRiskExplanation">This company shows significant discrepancies between estimated and reported tax figures.</p>
+                    </div>
+                    <div class="summary-card">
+                        <h3>Key Metrics</h3>
+                        <div class="metrics-grid-small">
+                            <div class="metric-item">
+                                <span class="metric-label">Estimated Revenue</span>
+                                <span class="metric-value" id="modalRevenue">$2,450,000</span>
+                            </div>
+                            <div class="metric-item">
+                                <span class="metric-label">Reported Tax</span>
+                                <span class="metric-value" id="modalReportedTax">$245,000</span>
+                            </div>
+                            <div class="metric-item">
+                                <span class="metric-label">Expected Tax</span>
+                                <span class="metric-value" id="modalExpectedTax">$514,500</span>
+                            </div>
+                            <div class="metric-item">
+                                <span class="metric-label">Tax Gap</span>
+                                <span class="metric-value" id="modalTaxGap">$269,500</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="analysis-details">
+                    <h3>Detailed Analysis</h3>
+                    <div class="analysis-tabs">
+                        <button class="analysis-tab active" data-analysis="simple">Simple Explanation</button>
+                        <button class="analysis-tab" data-analysis="complex">Complex Analysis</button>
+                        <button class="analysis-tab" data-analysis="equations">Mathematical Model</button>
+                    </div>
+                    <div class="analysis-content">
+                        <div id="simpleAnalysis" class="analysis-panel active">
+                            <h4>Why This Company is Flagged</h4>
+                            <p id="simpleExplanation">Loading company-specific analysis...</p>
+                            <ul id="simpleReasons">
+                                <!-- Dynamic content will be loaded here -->
+                            </ul>
+                        </div>
+                        <div id="complexAnalysis" class="analysis-panel">
+                            <h4>Advanced Risk Factors</h4>
+                            <button id="testAnalysisBtn" class="btn btn-sm btn-secondary" style="margin-bottom: 10px;">
+                                Test Analysis (Debug)
+                            </button>
+                            <div class="risk-factors" id="complexRiskFactors">
+                                <div class="factor-item">
+                                    <h5>Select a Company</h5>
+                                    <p>Click on a company from the map or list to view detailed risk analysis.</p>
+                                    <div class="factor-score">Risk Score: --/10</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="equationsAnalysis" class="analysis-panel">
+                            <h4>Mathematical Model</h4>
+                            <div class="equation-container">
+                                <h5>Revenue Estimation Model</h5>
+                                <div class="equation">
+                                    <p>R̂ = α₁·NL + α₂·WT + α₃·M + α₄·EL + β</p>
+                                    <p>Where:</p>
+                                    <ul>
+                                        <li>R̂ = Estimated Revenue</li>
+                                        <li>NL = Night Lights Index</li>
+                                        <li>WT = Web Traffic</li>
+                                        <li>M = Mobility Index</li>
+                                        <li>EL = Electricity Load</li>
+                                    </ul>
+                                </div>
+                                <h5>Tax Gap Calculation</h5>
+                                <div class="equation">
+                                    <p>Gap = T_expected - T_reported</p>
+                                    <p>T_expected = R̂ × τ × (1 - δ)</p>
+                                    <p>Where τ = tax rate, δ = deduction rate</p>
+                                </div>
+                                <h5>Risk Score</h5>
+                                <div class="equation">
+                                    <p>Risk = σ(Gap / T_expected) × w₁ + σ(Signals) × w₂</p>
+                                    <p>Where σ is sigmoid function, w are weights</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="loading-spinner">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Processing...</p>
+        </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

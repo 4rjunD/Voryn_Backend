@@ -1,0 +1,12 @@
+{
+  "run_id": "5dabc803-a7cb-4df4-9eef-1fe88d822947",
+  "source": "real_data_ingestion",
+  "started_at": "2025-10-18T01:17:21.410436",
+  "completed_at": "2025-10-18T01:21:09.848809",
+  "status": "completed",
+  "notes": null,
+  "records_processed": "success",
+  "records_failed": 0,
+  "raw_blob_path": null,
+  "error_message": null
+}

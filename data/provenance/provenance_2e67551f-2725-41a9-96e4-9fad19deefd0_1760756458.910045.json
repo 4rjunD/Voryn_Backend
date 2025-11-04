@@ -1,0 +1,13 @@
+{
+  "source_name": "Production_Data",
+  "source_url": "https://eia.gov/",
+  "fetch_timestamp": "2025-10-17T23:00:58.910040",
+  "run_id": "2e67551f-2725-41a9-96e4-9fad19deefd0",
+  "raw_blob_path": null,
+  "license_terms": null,
+  "original_currency": null,
+  "original_units": "bbl",
+  "confidence_score": 1.0,
+  "data_completeness": 1.0,
+  "imputation_flag": false
+}

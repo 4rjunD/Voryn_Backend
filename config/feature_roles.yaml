@@ -1,0 +1,351 @@
+# Feature Roles Configuration for TRUE Revenue Pipeline
+# This file defines the roles and constraints for all features in the pipeline
+
+features:
+  # Production and Volume Features (FEATURE role)
+  - name: allocated_volume_bbl
+    role: FEATURE
+    description: "Allocated production volume in barrels"
+    unit: "bbl"
+    data_type: "float"
+    required: true
+    confidence_threshold: 0.7
+
+  - name: realized_price_usd_bbl
+    role: FEATURE
+    description: "Realized price per barrel in USD"
+    unit: "USD/bbl"
+    data_type: "float"
+    required: true
+    confidence_threshold: 0.8
+
+  - name: trade_value_usd
+    role: FEATURE
+    description: "Trade value in USD"
+    unit: "USD"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.6
+
+  - name: crude_share
+    role: FEATURE
+    description: "Share of crude oil in total production"
+    unit: "ratio"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  - name: refined_share
+    role: FEATURE
+    description: "Share of refined products in total production"
+    unit: "ratio"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  - name: volatility_3m
+    role: FEATURE
+    description: "3-month price volatility"
+    unit: "ratio"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.4
+
+  - name: volatility_12m
+    role: FEATURE
+    description: "12-month price volatility"
+    unit: "ratio"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.4
+
+  - name: price_spread_brent_dubai
+    role: FEATURE
+    description: "Price spread between Brent and Dubai crude"
+    unit: "USD/bbl"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.6
+
+  - name: port_calls
+    role: FEATURE
+    description: "Number of port calls"
+    unit: "count"
+    data_type: "int"
+    required: false
+    confidence_threshold: 0.5
+
+  - name: ghg_intensity
+    role: FEATURE
+    description: "Greenhouse gas intensity per barrel"
+    unit: "tCO2e/bbl"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.4
+
+  # Rolling Statistics Features
+  - name: allocated_volume_bbl_rolling_mean_3m
+    role: FEATURE
+    description: "3-month rolling mean of allocated volume"
+    unit: "bbl"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.6
+
+  - name: realized_price_usd_bbl_rolling_std_6m
+    role: FEATURE
+    description: "6-month rolling standard deviation of realized price"
+    unit: "USD/bbl"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  # Lag Features
+  - name: allocated_volume_bbl_lag_1
+    role: FEATURE
+    description: "1-month lag of allocated volume"
+    unit: "bbl"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.6
+
+  - name: realized_price_usd_bbl_lag_3
+    role: FEATURE
+    description: "3-month lag of realized price"
+    unit: "USD/bbl"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  # Interaction Features
+  - name: volume_price_interaction
+    role: FEATURE
+    description: "Interaction between volume and price"
+    unit: "USD"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.6
+
+  - name: trade_price_interaction
+    role: FEATURE
+    description: "Interaction between trade value and price"
+    unit: "USD"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  # Seasonal Features
+  - name: month_sin
+    role: FEATURE
+    description: "Sinusoidal encoding of month"
+    unit: "dimensionless"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.8
+
+  - name: month_cos
+    role: FEATURE
+    description: "Cosinusoidal encoding of month"
+    unit: "dimensionless"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.8
+
+  - name: quarter_sin
+    role: FEATURE
+    description: "Sinusoidal encoding of quarter"
+    unit: "dimensionless"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.8
+
+  - name: quarter_cos
+    role: FEATURE
+    description: "Cosinusoidal encoding of quarter"
+    unit: "dimensionless"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.8
+
+  # Confidence Features
+  - name: allocation_confidence
+    role: FEATURE
+    description: "Confidence in volume allocation"
+    unit: "ratio"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  - name: price_confidence
+    role: FEATURE
+    description: "Confidence in price realization"
+    unit: "ratio"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  - name: trade_confidence
+    role: FEATURE
+    description: "Confidence in trade value allocation"
+    unit: "ratio"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  - name: activity_confidence
+    role: FEATURE
+    description: "Confidence in activity indicators"
+    unit: "ratio"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  - name: overall_confidence
+    role: FEATURE
+    description: "Overall confidence score"
+    unit: "ratio"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+constraints:
+  # Constraint Features (CONSTRAINT role) - Used only for validation
+  - name: eiti_payments_usd
+    role: CONSTRAINT
+    description: "EITI payment data for constraint checking"
+    unit: "USD"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  - name: firs_payments_usd
+    role: CONSTRAINT
+    description: "FIRS payment data for constraint checking"
+    unit: "USD"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  - name: eiti_royalties_usd
+    role: CONSTRAINT
+    description: "EITI royalties data for constraint checking"
+    unit: "USD"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+  - name: eiti_taxes_usd
+    role: CONSTRAINT
+    description: "EITI taxes data for constraint checking"
+    unit: "USD"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.5
+
+labels:
+  # Label Features (LABEL role) - Used only as ground truth for training
+  - name: sec_us_gaap_revenues_usd
+    role: LABEL
+    description: "SEC EDGAR US-GAAP revenue data for training labels"
+    unit: "USD"
+    data_type: "float"
+    required: true
+    confidence_threshold: 0.9
+
+  - name: sec_revenue_from_contracts_usd
+    role: LABEL
+    description: "SEC revenue from contracts with customers"
+    unit: "USD"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.9
+
+  - name: sec_sales_revenue_net_usd
+    role: LABEL
+    description: "SEC net sales revenue"
+    unit: "USD"
+    data_type: "float"
+    required: false
+    confidence_threshold: 0.9
+
+id_quality:
+  # ID/Quality Features (ID_QUALITY role) - Used for entity identification
+  - name: lei
+    role: ID_QUALITY
+    description: "Legal Entity Identifier"
+    unit: "string"
+    data_type: "string"
+    required: false
+    confidence_threshold: 0.8
+
+  - name: registration_number
+    role: ID_QUALITY
+    description: "Company registration number"
+    unit: "string"
+    data_type: "string"
+    required: false
+    confidence_threshold: 0.8
+
+  - name: sanctions_flags
+    role: ID_QUALITY
+    description: "Sanctions compliance flags"
+    unit: "boolean"
+    data_type: "boolean"
+    required: false
+    confidence_threshold: 0.9
+
+  - name: market_shock_indicator
+    role: ID_QUALITY
+    description: "Market shock indicator (binary)"
+    unit: "boolean"
+    data_type: "boolean"
+    required: false
+    confidence_threshold: 0.6
+
+# Anti-leakage Rules
+anti_leakage_rules:
+  - rule: "LABEL features may not appear in feature matrix"
+    enforcement: "Hard fail if detected"
+    affected_features: ["sec_us_gaap_revenues_usd", "sec_revenue_from_contracts_usd", "sec_sales_revenue_net_usd"]
+
+  - rule: "CONSTRAINT features may not appear in feature matrix"
+    enforcement: "Hard fail if detected"
+    affected_features: ["eiti_payments_usd", "firs_payments_usd", "eiti_royalties_usd", "eiti_taxes_usd"]
+
+  - rule: "ID_QUALITY features may not contain financial data"
+    enforcement: "Hard fail if detected"
+    affected_features: ["market_shock_indicator"]
+    forbidden_patterns: ["price", "ratio", "ps", "pe", "market_cap", "revenue", "profit"]
+
+# Feature Engineering Rules
+feature_engineering:
+  rolling_windows: [1, 3, 6, 12]  # months
+  lag_periods: [1, 2, 3, 6, 12]  # months
+  interaction_features:
+    - ["allocated_volume_bbl", "realized_price_usd_bbl"]
+    - ["allocated_trade_value_usd", "realized_price_usd_bbl"]
+    - ["port_calls", "allocated_volume_bbl"]
+  
+  seasonal_features:
+    - "month_sin"
+    - "month_cos"
+    - "quarter_sin"
+    - "quarter_cos"
+  
+  volatility_features:
+    - "volatility_3m"
+    - "volatility_12m"
+    - "price_stability_12m"
+    - "price_momentum_1m"
+    - "price_momentum_3m"
+    - "price_momentum_6m"
+
+# Quality Thresholds
+quality_thresholds:
+  min_completeness: 0.5
+  min_confidence: 0.3
+  max_missing_ratio: 0.3
+  outlier_threshold: 3.0
+  correlation_threshold: 0.95
+
+
