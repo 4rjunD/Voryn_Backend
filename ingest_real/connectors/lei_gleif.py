@@ -1,216 +1,175 @@
 """
 LEI/GLEIF connector for Legal Entity Identifier data
+Uses async base connector pattern
 """
 
-from typing import Any, Iterable, Dict, Optional
-from .base import BaseConnector
-from ..http_client import HTTPClient
-from ..config import REGISTRY
-from ..provenance import new_run, provenance_fields
-from ..mappers.companies import CompaniesMapper
-from ..utils import clean_company_name, extract_country_code
+from typing import Dict, Any, List, Optional
+from datetime import datetime
 import logging
+
+from .base import IDQualityConnector, ConnectorResult
+from ..config import SourceConfig
 
 logger = logging.getLogger(__name__)
 
-class LEIConnector(BaseConnector):
-    """Connector for Global Legal Entity Identifier Foundation (GLEIF) data"""
+class LEIConnector(IDQualityConnector):
+    """Connector for Global Legal Entity Identifier Foundation (GLEIF) data."""
     
-    source_name = "LEI"
+    def __init__(self, source_config: SourceConfig, **kwargs):
+        super().__init__(source_config, **kwargs)
     
-    def __init__(self, db_session):
-        super().__init__(db_session)
-        self.client = HTTPClient(REGISTRY["LEI"])
-        self.mapper = CompaniesMapper(db_session)
-    
-    def fetch(self, lei_codes: list = None, country: str = None, 
-              search_term: str = None) -> Dict[str, Any]:
+    async def fetch_data(self,
+                        lei_codes: Optional[List[str]] = None,
+                        country: Optional[str] = None,
+                        search_term: Optional[str] = None,
+                        **kwargs) -> ConnectorResult:
         """
-        Fetch LEI data
+        Fetch LEI data from GLEIF API.
         
         Args:
             lei_codes: List of specific LEI codes to fetch
-            country: Country code to filter by
+            country: Country code to filter by (ISO 2-letter)
             search_term: Search term for company names
             
         Returns:
-            Raw LEI data
+            ConnectorResult with LEI data
         """
-        logger.info(f"Fetching LEI data for {len(lei_codes) if lei_codes else 'search'} entities")
+        # GLEIF API endpoint - uses public API, no authentication required
+        # Format: /api/v1/lei-records
+        url = f"{self.source_config.base_url}/api/v1/lei-records"
         
-        # GLEIF API endpoint
-        api_url = f"{REGISTRY['LEI'].base_url}/lei-records"
-        
+        # GLEIF API uses JSON:API format with filter parameters
         params = {}
         if lei_codes:
-            params["lei"] = ",".join(lei_codes)
+            # For multiple LEIs, use comma-separated or multiple filter params
+            if len(lei_codes) == 1:
+                params["filter[lei]"] = lei_codes[0]
+            else:
+                # GLEIF API may need multiple filter params or use search
+                params["filter[lei]"] = lei_codes[0]  # Use first, then iterate if needed
         if country:
-            params["country"] = country
+            params["filter[entity.legalAddress.country]"] = country
         if search_term:
-            params["name"] = search_term
+            # GLEIF search uses different parameter
+            params["filter[entity.legalName.name]"] = search_term
         
-        try:
-            response = self.client.get(api_url, params=params)
-            return response.json()
-        except Exception as e:
-            logger.error(f"Error fetching LEI data: {e}")
-            # Return mock data for demonstration
-            return self._get_mock_lei_data(lei_codes, country, search_term)
-    
-    def _get_mock_lei_data(self, lei_codes: list = None, country: str = None, 
-                          search_term: str = None) -> Dict[str, Any]:
-        """Generate mock LEI data for demonstration"""
-        return {
-            "lei-records": [
-                {
-                    "lei": "2138001A2B3C4D5E6F7G8H",
-                    "entity": {
-                        "legalName": {
-                            "name": "Nigerian National Petroleum Corporation"
-                        },
-                        "legalAddress": {
-                            "country": "NG",
-                            "region": "Lagos",
-                            "city": "Lagos"
-                        },
-                        "headquartersAddress": {
-                            "country": "NG",
-                            "region": "Lagos", 
-                            "city": "Lagos"
-                        },
-                        "legalJurisdiction": "NG",
-                        "entityStatus": "ACTIVE",
-                        "entityCategory": "GENERAL"
-                    },
-                    "registration": {
-                        "initialRegistrationDate": "2012-06-06",
-                        "lastUpdateDate": "2024-01-15",
-                        "status": "ISSUED"
-                    }
-                },
-                {
-                    "lei": "2138002A2B3C4D5E6F7G8H",
-                    "entity": {
-                        "legalName": {
-                            "name": "Shell Petroleum Development Company of Nigeria Limited"
-                        },
-                        "legalAddress": {
-                            "country": "NG",
-                            "region": "Lagos",
-                            "city": "Lagos"
-                        },
-                        "headquartersAddress": {
-                            "country": "NG",
-                            "region": "Lagos",
-                            "city": "Lagos"
-                        },
-                        "legalJurisdiction": "NG",
-                        "entityStatus": "ACTIVE",
-                        "entityCategory": "GENERAL"
-                    },
-                    "registration": {
-                        "initialRegistrationDate": "2012-07-15",
-                        "lastUpdateDate": "2024-02-01",
-                        "status": "ISSUED"
-                    }
-                }
-            ]
+        params["page[size]"] = 10  # Limit results per page (start small)
+        params["page[number]"] = 1
+        
+        # GLEIF requires Accept header for JSON:API format
+        headers = {
+            "Accept": "application/vnd.api+json"
         }
-    
-    def normalize(self, raw_data: Dict[str, Any]) -> Iterable[Dict[str, Any]]:
-        """
-        Normalize LEI data to company schema
         
-        Args:
-            raw_data: Raw LEI data
-            
-        Returns:
-            Iterable of normalized company records
-        """
-        # Generate provenance
-        run = new_run("LEI", "LEI data ingestion")
-        provenance = provenance_fields(
-            source_name="LEI",
-            run_id=run.run_id,
-            url="https://api.gleif.org/",
-            currency=None,
-            unit=None
+        result = await self.make_request("GET", url, params=params, headers=headers)
+        
+        if not result.success:
+            return result
+        
+        # Parse GLEIF response
+        normalized_data = self.normalize_data(result.data)
+        
+        # Create provenance record
+        provenance_record = self.create_provenance_record(
+            source_url=url,
+            data=result.data,
+            original_unit=None,
+            original_currency=None,
+            confidence=0.95,  # LEI data is highly reliable
+            metadata={
+                "lei_codes": lei_codes,
+                "country": country,
+                "search_term": search_term
+            }
         )
         
-        lei_records = raw_data.get("lei-records", [])
+        return ConnectorResult(
+            success=True,
+            data=normalized_data,
+            metadata=result.metadata,
+            provenance_record=provenance_record
+        )
+    
+    def normalize_data(self, raw_data: Any) -> List[Dict[str, Any]]:
+        """Normalize GLEIF LEI data to standard format."""
+        if not isinstance(raw_data, dict):
+            return []
+        
+        # GLEIF API returns data in "data" field
+        lei_records = raw_data.get("data", []) or raw_data.get("lei-records", [])
+        if not lei_records:
+            return []
+        
+        normalized_records = []
         
         for record in lei_records:
             try:
-                lei = record.get("lei", "")
-                entity = record.get("entity", {})
-                registration = record.get("registration", {})
-                
-                if not lei or not entity:
+                # Extract LEI code
+                lei = record.get("id", record.get("attributes", {}).get("lei", ""))
+                if not lei:
                     continue
                 
                 # Extract entity information
-                legal_name = entity.get("legalName", {}).get("name", "")
+                attributes = record.get("attributes", {})
+                entity = attributes.get("entity", {})
+                
+                legal_name_obj = entity.get("legalName", {})
+                legal_name = legal_name_obj.get("name", "") if isinstance(legal_name_obj, dict) else str(legal_name_obj)
+                
                 if not legal_name:
                     continue
                 
+                # Extract addresses
                 legal_address = entity.get("legalAddress", {})
                 headquarters_address = entity.get("headquartersAddress", {})
                 
-                # Determine primary address
+                # Use headquarters if available, otherwise legal address
                 primary_address = headquarters_address if headquarters_address else legal_address
                 
-                # Build addresses array
-                addresses = []
-                if primary_address:
-                    addresses.append({
-                        "type": "headquarters",
-                        "street": primary_address.get("addressLines", [""])[0] if primary_address.get("addressLines") else "",
-                        "city": primary_address.get("city", ""),
-                        "state": primary_address.get("region", ""),
-                        "country": primary_address.get("country", ""),
-                        "postal_code": primary_address.get("postalCode", ""),
-                        "latitude": None,
-                        "longitude": None
-                    })
+                country = primary_address.get("country", "") if primary_address else ""
+                city = primary_address.get("city", "") if primary_address else ""
+                region = primary_address.get("region", "") if primary_address else ""
                 
-                # Map to company schema
-                company_record = {
-                    "identifier": lei,
+                # Extract registration info
+                registration = attributes.get("registration", {})
+                initial_date = registration.get("initialRegistrationDate", "")
+                last_update = registration.get("lastUpdateDate", "")
+                status = registration.get("status", "")
+                
+                # Extract entity status
+                entity_status = entity.get("entityStatus", "")
+                entity_category = entity.get("entityCategory", "")
+                legal_jurisdiction = entity.get("legalJurisdiction", "")
+                
+                # Create normalized record
+                normalized_record = {
                     "lei": lei,
-                    "legal_name": clean_company_name(legal_name),
-                    "country": primary_address.get("country", ""),
-                    "sector": "Oil & Gas",  # Would be determined by business logic
-                    "registration_jurisdiction": entity.get("legalJurisdiction", ""),
-                    "addresses": addresses,
-                    "entity_status": entity.get("entityStatus", ""),
-                    "entity_category": entity.get("entityCategory", ""),
-                    "registration_date": registration.get("initialRegistrationDate"),
-                    "last_update_date": registration.get("lastUpdateDate"),
-                    "lei_status": registration.get("status", ""),
-                    "confidence_score": 0.95,  # Very high confidence for LEI data
-                    "data_completeness": 1.0,
-                    "imputation_flag": False
+                    "legal_name": legal_name,
+                    "country": country,
+                    "city": city,
+                    "region": region,
+                    "legal_jurisdiction": legal_jurisdiction,
+                    "entity_status": entity_status,
+                    "entity_category": entity_category,
+                    "registration_status": status,
+                    "initial_registration_date": initial_date,
+                    "last_update_date": last_update,
+                    "source": "GLEIF",
+                    "timestamp": datetime.now().isoformat()
                 }
                 
-                # Add provenance
-                company_record.update(provenance)
-                yield company_record
+                # Add address details if available
+                if primary_address:
+                    address_lines = primary_address.get("addressLines", [])
+                    if address_lines:
+                        normalized_record["address"] = ", ".join(address_lines)
+                    normalized_record["postal_code"] = primary_address.get("postalCode", "")
+                
+                normalized_records.append(normalized_record)
                 
             except Exception as e:
-                logger.error(f"Error normalizing LEI record: {e}")
+                logger.warning(f"Failed to normalize LEI record: {e}")
                 continue
-    
-    def map_to_db(self, rows: Iterable[Dict[str, Any]]) -> int:
-        """
-        Map normalized data to companies table
         
-        Args:
-            rows: Normalized company records
-            
-        Returns:
-            Number of records processed
-        """
-        return self.mapper.upsert_companies(rows)
-
-
+        return normalized_records
 

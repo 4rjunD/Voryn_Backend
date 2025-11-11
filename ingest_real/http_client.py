@@ -102,12 +102,22 @@ class HTTPClient:
         await self.close()
     
     async def _ensure_session(self):
-        """Ensure HTTP session is created."""
+        """Ensure HTTP session is created with optimized connection pooling."""
         if self._session is None or self._session.closed:
-            timeout = aiohttp.ClientTimeout(total=self.timeout)
+            timeout = aiohttp.ClientTimeout(total=self.timeout, connect=10)
+            # Optimize connection pool for better performance
+            connector = aiohttp.TCPConnector(
+                limit=100,  # Max connections
+                limit_per_host=30,  # Max connections per host
+                ttl_dns_cache=300,  # DNS cache TTL
+                use_dns_cache=True,
+                keepalive_timeout=30,
+                enable_cleanup_closed=True
+            )
             self._session = aiohttp.ClientSession(
                 timeout=timeout,
-                headers=self.default_headers
+                headers=self.default_headers,
+                connector=connector
             )
     
     async def close(self):
@@ -178,7 +188,9 @@ class HTTPClient:
             try:
                 logger.debug(f"Making {method} request to {url} (attempt {attempt + 1})")
                 
-                async with self._session.request(
+                # Don't use context manager - we need to return the response
+                # The caller (base connector) will read and close it
+                response = await self._session.request(
                     method=method,
                     url=url,
                     params=params,
@@ -186,18 +198,21 @@ class HTTPClient:
                     json=json_data,
                     data=data,
                     **kwargs
-                ) as response:
-                    
-                    # Check if we should retry
-                    if self._should_retry(response.status, None):
-                        if attempt < self.retry_config.max_attempts - 1:
-                            delay = self._calculate_delay(attempt)
-                            logger.warning(f"Request failed with status {response.status}, retrying in {delay:.2f}s")
-                            await asyncio.sleep(delay)
-                            continue
-                    
-                    # Success or non-retryable error
-                    return response
+                )
+                
+                # Check if we should retry
+                if self._should_retry(response.status, None):
+                    if attempt < self.retry_config.max_attempts - 1:
+                        delay = self._calculate_delay(attempt)
+                        logger.warning(f"Request failed with status {response.status}, retrying in {delay:.2f}s")
+                        # Close this response before retrying
+                        response.close()
+                        await asyncio.sleep(delay)
+                        continue
+                
+                # Success or non-retryable error - return response
+                # Caller is responsible for reading content and closing
+                return response
                     
             except Exception as e:
                 last_exception = e
@@ -269,8 +284,19 @@ class RateLimiter:
     async def close_all(self):
         """Close all HTTP clients."""
         for client in self._clients.values():
-            await client.close()
+            try:
+                await client.close()
+            except Exception:
+                pass  # Ignore errors during cleanup
         self._clients.clear()
+    
+    async def __aenter__(self):
+        """Async context manager entry."""
+        return self
+    
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        """Async context manager exit."""
+        await self.close_all()
 
 # Global rate limiter
 RATE_LIMITER = RateLimiter()

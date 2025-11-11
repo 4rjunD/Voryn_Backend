@@ -84,8 +84,18 @@ class EITIConnector(ConstraintConnector):
                                     country: str,
                                     years: List[int],
                                     payment_types: List[str]) -> ConnectorResult:
-        """Fetch payment data for a specific country."""
-        url = f"{self.source_config.base_url}/payments"
+        """
+        Fetch payment data for a specific country.
+        
+        Note: EITI does not appear to have a REST API.
+        This method may need to be updated to use:
+        - Data downloads (CSV/Excel from eiti.org/data)
+        - Web scraping from EITI data portal
+        - Alternative data service
+        """
+        # EITI data portal URL
+        # Note: Actual API endpoint not found - may need data download approach
+        url = f"{self.source_config.base_url}/data"
         
         params = {
             "country": country,
@@ -95,7 +105,14 @@ class EITIConnector(ConstraintConnector):
             "limit": 1000
         }
         
+        # Try data portal first
         result = await self.make_request("GET", url, params=params)
+        
+        # If that fails, try alternative endpoints
+        if not result.success:
+            # Try alternative URL structure
+            alt_url = f"{self.source_config.base_url}/api/payments"
+            result = await self.make_request("GET", alt_url, params=params)
         
         if not result.success:
             return result

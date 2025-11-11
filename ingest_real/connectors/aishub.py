@@ -1,275 +1,176 @@
 """
 AISHub connector for vessel tracking and port call data
+Uses async base connector pattern
 """
 
-from typing import Any, Iterable, Dict, Optional
-from .base import BaseConnector
-from ..http_client import HTTPClient
-from ..config import REGISTRY
-from ..provenance import new_run, provenance_fields
-from ..mappers.external import ExternalMapper
-from ..utils import parse_date_period
+from typing import Dict, Any, List, Optional
+from datetime import datetime
 import logging
+
+from .base import FeatureConnector, ConnectorResult
+from ..config import SourceConfig
 
 logger = logging.getLogger(__name__)
 
-class AISHubConnector(BaseConnector):
-    """Connector for AIS Hub vessel tracking data"""
+class AISHubConnector(FeatureConnector):
+    """Connector for AIS Hub vessel tracking data."""
     
-    source_name = "AISHUB"
+    def __init__(self, source_config: SourceConfig, **kwargs):
+        super().__init__(source_config, **kwargs)
+        self.api_key = self._get_api_key()
+        if not self.api_key:
+            logger.warning("AISHUB_API_KEY not found. AISHub API requires an API key.")
     
-    def __init__(self, db_session):
-        super().__init__(db_session)
-        self.client = HTTPClient(REGISTRY["AISHUB"])
-        self.mapper = ExternalMapper(db_session)
+    def _get_api_key(self) -> Optional[str]:
+        """Get AISHub API key from environment."""
+        import os
+        if not self.source_config.api_key_env:
+            return None
+        return os.getenv(self.source_config.api_key_env)
     
-    def fetch(self, port_code: str = None, vessel_type: str = "tanker", 
-              start_date: str = "2024-01", end_date: str = "2024-12") -> Dict[str, Any]:
+    async def fetch_data(self,
+                       port_code: Optional[str] = None,
+                       vessel_type: str = "tanker",
+                       start_date: Optional[str] = None,
+                       end_date: Optional[str] = None,
+                       **kwargs) -> ConnectorResult:
         """
-        Fetch AIS Hub data
+        Fetch AIS Hub vessel tracking data.
         
         Args:
             port_code: Port code to filter by
             vessel_type: Type of vessel (tanker, cargo, etc.)
-            start_date: Start date in YYYY-MM format
-            end_date: End date in YYYY-MM format
+            start_date: Start date in YYYY-MM-DD format
+            end_date: End date in YYYY-MM-DD format
             
         Returns:
-            Raw AIS Hub data
+            ConnectorResult with AIS Hub data
         """
-        logger.info(f"Fetching AIS Hub data for {vessel_type} vessels")
+        if not self.api_key:
+            return ConnectorResult(
+                success=False,
+                error="AISHUB_API_KEY is required"
+            )
         
-        # AIS Hub API endpoint (placeholder - would use actual AIS Hub API)
-        api_url = f"{REGISTRY['AISHUB'].base_url}/api/v1/vessels"
+        # AISHub API endpoint
+        # Note: Actual API endpoint structure needs verification
+        # May be: /api/v1/vessels, /api/vessels, or data download format
+        url = f"{self.source_config.base_url}/api/v1/vessels"
         
         params = {
+            "api_key": self.api_key,
             "vessel_type": vessel_type,
-            "start_date": start_date,
-            "end_date": end_date,
             "format": "json"
         }
+        
         if port_code:
             params["port_code"] = port_code
+        if start_date:
+            params["start_date"] = start_date
+        if end_date:
+            params["end_date"] = end_date
         
-        try:
-            response = self.client.get(api_url, params=params)
-            return response.json()
-        except Exception as e:
-            logger.error(f"Error fetching AIS Hub data: {e}")
-            # Return mock data for demonstration
-            return self._get_mock_aishub_data(port_code, vessel_type, start_date, end_date)
-    
-    def _get_mock_aishub_data(self, port_code: str, vessel_type: str, 
-                            start_date: str, end_date: str) -> Dict[str, Any]:
-        """Generate mock AIS Hub data for demonstration"""
-        return {
-            "vessel_type": vessel_type,
-            "port_code": port_code,
-            "data": [
-                {
-                    "vessel_id": "AIS001",
-                    "vessel_name": "Tanker Alpha",
-                    "vessel_type": "tanker",
-                    "port_name": "Port of Lagos",
-                    "port_code": "NGLOS",
-                    "country": "Nigeria",
-                    "latitude": 6.5244,
-                    "longitude": 3.3792,
-                    "arrival_date": "2024-01-15",
-                    "departure_date": "2024-01-18",
-                    "dwt": 150000,
-                    "cargo_type": "crude_oil",
-                    "destination_port": "Port of Rotterdam",
-                    "destination_country": "Netherlands"
-                },
-                {
-                    "vessel_id": "AIS002",
-                    "vessel_name": "Tanker Beta",
-                    "vessel_type": "tanker",
-                    "port_name": "Port of Lagos",
-                    "port_code": "NGLOS",
-                    "country": "Nigeria",
-                    "latitude": 6.5244,
-                    "longitude": 3.3792,
-                    "arrival_date": "2024-02-10",
-                    "departure_date": "2024-02-13",
-                    "dwt": 200000,
-                    "cargo_type": "crude_oil",
-                    "destination_port": "Port of Houston",
-                    "destination_country": "United States"
-                }
-            ]
-        }
-    
-    def normalize(self, raw_data: Dict[str, Any]) -> Iterable[Dict[str, Any]]:
-        """
-        Normalize AIS Hub data to external schema
+        result = await self.make_request("GET", url, params=params)
         
-        Args:
-            raw_data: Raw AIS Hub data
-            
-        Returns:
-            Iterable of normalized records
-        """
-        # Generate provenance
-        run = new_run("AISHUB", f"AIS Hub {raw_data.get('vessel_type', 'vessel')} data ingestion")
-        provenance = provenance_fields(
-            source_name="AISHUB",
-            run_id=run.run_id,
-            url="https://api.aishub.net/",
-            unit="count"
+        if not result.success:
+            return result
+        
+        # Parse AISHub response
+        normalized_data = self.normalize_data(result.data)
+        
+        # Create provenance record
+        provenance_record = self.create_provenance_record(
+            source_url=url,
+            data=result.data,
+            original_unit="count",
+            original_currency=None,
+            confidence=0.90,  # AIS data is generally reliable
+            metadata={
+                "port_code": port_code,
+                "vessel_type": vessel_type,
+                "start_date": start_date,
+                "end_date": end_date
+            }
         )
         
-        vessel_type = raw_data.get("vessel_type", "tanker")
-        port_code = raw_data.get("port_code", "")
-        data_records = raw_data.get("data", [])
-        
-        # Group by port and month for aggregation
-        port_monthly_data = {}
-        
-        for record in data_records:
-            try:
-                port_name = record.get("port_name", "")
-                port_code = record.get("port_code", "")
-                country = record.get("country", "")
-                arrival_date = record.get("arrival_date", "")
-                departure_date = record.get("departure_date", "")
-                vessel_type = record.get("vessel_type", "")
-                cargo_type = record.get("cargo_type", "")
-                dwt = record.get("dwt", 0)
-                
-                if not port_name or not arrival_date:
-                    continue
-                
-                # Parse dates to get month
-                arrival_month = parse_date_period(arrival_date[:7])  # YYYY-MM format
-                if not arrival_month:
-                    continue
-                
-                # Aggregate by port and month
-                key = f"{port_code}_{arrival_month}"
-                if key not in port_monthly_data:
-                    port_monthly_data[key] = {
-                        "port_name": port_name,
-                        "port_code": port_code,
-                        "country": country,
-                        "month": arrival_month,
-                        "vessel_count": 0,
-                        "total_dwt": 0,
-                        "tanker_count": 0,
-                        "oil_cargo_count": 0
-                    }
-                
-                port_monthly_data[key]["vessel_count"] += 1
-                port_monthly_data[key]["total_dwt"] += dwt
-                
-                if vessel_type == "tanker":
-                    port_monthly_data[key]["tanker_count"] += 1
-                
-                if cargo_type == "crude_oil":
-                    port_monthly_data[key]["oil_cargo_count"] += 1
-                
-            except Exception as e:
-                logger.error(f"Error processing AIS record: {e}")
-                continue
-        
-        # Generate external data records
-        for key, data in port_monthly_data.items():
-            try:
-                # Port call count
-                port_calls_record = {
-                    "source": "AISHUB",
-                    "metric": "port_calls",
-                    "geo": f"{data['country']},{data['port_name']}",
-                    "time": data["month"],
-                    "value": float(data["vessel_count"]),
-                    "unit": "count",
-                    "metric_description": "Number of vessel port calls",
-                    "port_name": data["port_name"],
-                    "port_code": data["port_code"],
-                    "vessel_count": data["vessel_count"],
-                    "confidence_score": 0.9,  # High confidence for AIS data
-                    "data_completeness": 1.0,
-                    "imputation_flag": False
-                }
-                port_calls_record.update(provenance)
-                yield port_calls_record
-                
-                # Tanker calls
-                if data["tanker_count"] > 0:
-                    tanker_calls_record = {
-                        "source": "AISHUB",
-                        "metric": "tanker_calls",
-                        "geo": f"{data['country']},{data['port_name']}",
-                        "time": data["month"],
-                        "value": float(data["tanker_count"]),
-                        "unit": "count",
-                        "metric_description": "Number of tanker port calls",
-                        "port_name": data["port_name"],
-                        "port_code": data["port_code"],
-                        "vessel_count": data["tanker_count"],
-                        "confidence_score": 0.9,
-                        "data_completeness": 1.0,
-                        "imputation_flag": False
-                    }
-                    tanker_calls_record.update(provenance)
-                    yield tanker_calls_record
-                
-                # Oil cargo calls
-                if data["oil_cargo_count"] > 0:
-                    oil_cargo_record = {
-                        "source": "AISHUB",
-                        "metric": "oil_cargo_calls",
-                        "geo": f"{data['country']},{data['port_name']}",
-                        "time": data["month"],
-                        "value": float(data["oil_cargo_count"]),
-                        "unit": "count",
-                        "metric_description": "Number of oil cargo vessel calls",
-                        "port_name": data["port_name"],
-                        "port_code": data["port_code"],
-                        "vessel_count": data["oil_cargo_count"],
-                        "confidence_score": 0.9,
-                        "data_completeness": 1.0,
-                        "imputation_flag": False
-                    }
-                    oil_cargo_record.update(provenance)
-                    yield oil_cargo_record
-                
-                # Total DWT
-                if data["total_dwt"] > 0:
-                    dwt_record = {
-                        "source": "AISHUB",
-                        "metric": "total_dwt",
-                        "geo": f"{data['country']},{data['port_name']}",
-                        "time": data["month"],
-                        "value": float(data["total_dwt"]),
-                        "unit": "dwt",
-                        "metric_description": "Total deadweight tonnage",
-                        "port_name": data["port_name"],
-                        "port_code": data["port_code"],
-                        "total_dwt": data["total_dwt"],
-                        "confidence_score": 0.9,
-                        "data_completeness": 1.0,
-                        "imputation_flag": False
-                    }
-                    dwt_record.update(provenance)
-                    yield dwt_record
-                
-            except Exception as e:
-                logger.error(f"Error normalizing AIS aggregated data: {e}")
-                continue
+        return ConnectorResult(
+            success=True,
+            data=normalized_data,
+            metadata=result.metadata,
+            provenance_record=provenance_record
+        )
     
-    def map_to_db(self, rows: Iterable[Dict[str, Any]]) -> int:
-        """
-        Map normalized data to external_data table
+    def normalize_data(self, raw_data: Any) -> List[Dict[str, Any]]:
+        """Normalize AIS Hub data to standard format."""
+        if not isinstance(raw_data, dict):
+            return []
         
-        Args:
-            rows: Normalized records
-            
-        Returns:
-            Number of records processed
-        """
-        return self.mapper.upsert_external(rows)
-
-
+        vessels = raw_data.get("vessels", []) or raw_data.get("data", [])
+        if not vessels:
+            return []
+        
+        normalized_records = []
+        
+        for vessel in vessels:
+            try:
+                # Extract key fields
+                vessel_id = vessel.get("vessel_id", vessel.get("mmsi", ""))
+                vessel_name = vessel.get("vessel_name", vessel.get("name", ""))
+                vessel_type = vessel.get("vessel_type", "")
+                port_name = vessel.get("port_name", "")
+                port_code = vessel.get("port_code", "")
+                country = vessel.get("country", "")
+                
+                # Extract location data
+                latitude = vessel.get("latitude", 0)
+                longitude = vessel.get("longitude", 0)
+                
+                # Extract timing data
+                arrival_date = vessel.get("arrival_date", vessel.get("arrival", ""))
+                departure_date = vessel.get("departure_date", vessel.get("departure", ""))
+                
+                # Extract vessel characteristics
+                dwt = vessel.get("dwt", vessel.get("deadweight_tonnage", 0))
+                cargo_type = vessel.get("cargo_type", "")
+                destination_port = vessel.get("destination_port", "")
+                destination_country = vessel.get("destination_country", "")
+                
+                # Convert to numeric
+                try:
+                    latitude = float(latitude) if latitude else 0
+                    longitude = float(longitude) if longitude else 0
+                    dwt = float(dwt) if dwt else 0
+                except (ValueError, TypeError):
+                    latitude = longitude = dwt = 0
+                
+                if not vessel_id or not vessel_name:
+                    continue
+                
+                # Create normalized record
+                normalized_record = {
+                    "vessel_id": vessel_id,
+                    "vessel_name": vessel_name,
+                    "vessel_type": vessel_type,
+                    "port_name": port_name,
+                    "port_code": port_code,
+                    "country": country,
+                    "latitude": latitude,
+                    "longitude": longitude,
+                    "arrival_date": arrival_date,
+                    "departure_date": departure_date,
+                    "dwt": dwt,
+                    "cargo_type": cargo_type,
+                    "destination_port": destination_port,
+                    "destination_country": destination_country,
+                    "source": "AISHUB",
+                    "timestamp": datetime.now().isoformat()
+                }
+                
+                normalized_records.append(normalized_record)
+                
+            except Exception as e:
+                logger.warning(f"Failed to normalize AIS Hub record: {e}")
+                continue
+        
+        return normalized_records
 

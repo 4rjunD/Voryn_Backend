@@ -1,0 +1,12 @@
+{
+  "run_id": "6e090ef9-3b7f-49f1-bb3c-8f60b9bcee90",
+  "source": "UKCH",
+  "started_at": "2025-11-08T23:27:07.467271",
+  "completed_at": null,
+  "status": "running",
+  "notes": "Auto-generated run",
+  "records_processed": 0,
+  "records_failed": 0,
+  "raw_blob_path": null,
+  "error_message": null
+}

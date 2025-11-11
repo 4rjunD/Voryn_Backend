@@ -1,0 +1,13 @@
+{
+  "source_name": "SEC_EDGAR",
+  "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json",
+  "fetch_timestamp": "2025-11-08T23:27:10.097560",
+  "run_id": "6b602c99-7747-4067-9518-5a4980cdde02",
+  "raw_blob_path": null,
+  "license_terms": null,
+  "original_currency": "USD",
+  "original_units": "USD",
+  "confidence_score": 0.98,
+  "data_completeness": 1.0,
+  "imputation_flag": false
+}

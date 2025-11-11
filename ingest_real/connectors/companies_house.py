@@ -1,217 +1,230 @@
 """
-UK Companies House connector for company registration data
+UK Companies House Connector
+
+Fetches UK company registration data for use as ID_QUALITY data.
+Uses HTTP Basic Auth with API key as username.
 """
 
-from typing import Any, Iterable, Dict, Optional
-from .base import BaseConnector
-from ..http_client import HTTPClient
-from ..config import REGISTRY
-from ..provenance import new_run, provenance_fields
-from ..mappers.companies import CompaniesMapper
-from ..utils import clean_company_name, extract_country_code
+import asyncio
+import base64
+from typing import Dict, Any, List, Optional
+from datetime import datetime, timezone
 import logging
+
+from .base import IDQualityConnector, ConnectorResult
+from ..config import SourceConfig
 
 logger = logging.getLogger(__name__)
 
-class CompaniesHouseConnector(BaseConnector):
-    """Connector for UK Companies House data"""
+class CompaniesHouseConnector(IDQualityConnector):
+    """Connector for UK Companies House data sources."""
     
-    source_name = "UKCH"
+    def __init__(self, source_config: SourceConfig, **kwargs):
+        super().__init__(source_config, **kwargs)
+        self.api_key = self._get_api_key()
+        if not self.api_key:
+            raise ValueError("UK Companies House API key is required")
     
-    def __init__(self, db_session):
-        super().__init__(db_session)
-        self.client = HTTPClient(REGISTRY["UKCH"])
-        self.mapper = CompaniesMapper(db_session)
+    def _get_api_key(self) -> Optional[str]:
+        """Get UK Companies House API key from environment."""
+        import os
+        return os.getenv(self.source_config.api_key_env or "UKCH_API_KEY")
     
-    def fetch(self, company_number: str = None, search_term: str = None, 
-              company_status: str = "active") -> Dict[str, Any]:
+    def _get_auth_headers(self) -> Dict[str, str]:
+        """Generate Basic Auth headers for UK Companies House."""
+        # UK Companies House uses Basic Auth: username=API key, password=empty
+        credentials = f"{self.api_key}:"
+        encoded = base64.b64encode(credentials.encode()).decode()
+        return {
+            "Authorization": f"Basic {encoded}",
+            "Accept": "application/json"
+        }
+    
+    async def fetch_data(self,
+                        company_number: Optional[str] = None,
+                        search_term: Optional[str] = None,
+                        company_status: str = "active",
+                        **kwargs) -> ConnectorResult:
         """
-        Fetch Companies House data
+        Fetch data from UK Companies House API.
         
         Args:
-            company_number: Specific company number
+            company_number: Specific company number (e.g., "00000006")
             search_term: Search term for company names
-            company_status: Company status filter
+            company_status: Company status filter (active, dissolved, etc.)
             
         Returns:
-            Raw Companies House data
+            ConnectorResult with Companies House data
         """
-        logger.info(f"Fetching Companies House data for {company_number or search_term}")
-        
         if company_number:
             # Get specific company
-            api_url = f"{REGISTRY['UKCH'].base_url}/company/{company_number}"
-        else:
+            url = f"{self.source_config.base_url}/company/{company_number}"
+            params = None
+        elif search_term:
             # Search companies
-            api_url = f"{REGISTRY['UKCH'].base_url}/search/companies"
+            url = f"{self.source_config.base_url}/search/companies"
             params = {
                 "q": search_term,
-                "status": company_status
+                "items_per_page": 100
             }
-            try:
-                response = self.client.get(api_url, params=params)
-                return response.json()
-            except Exception as e:
-                logger.error(f"Error fetching Companies House data: {e}")
-                return self._get_mock_companies_house_data(company_number, search_term)
-        
-        try:
-            response = self.client.get(api_url)
-            return response.json()
-        except Exception as e:
-            logger.error(f"Error fetching Companies House data: {e}")
-            return self._get_mock_companies_house_data(company_number, search_term)
-    
-    def _get_mock_companies_house_data(self, company_number: str = None, 
-                                      search_term: str = None) -> Dict[str, Any]:
-        """Generate mock Companies House data for demonstration"""
-        if company_number:
-            return {
-                "company_number": company_number,
-                "company_name": "Shell UK Limited",
-                "company_status": "active",
-                "company_type": "ltd",
-                "date_of_creation": "1970-01-01",
-                "registered_office_address": {
-                    "address_line_1": "Shell Centre",
-                    "address_line_2": "London Bridge",
-                    "locality": "London",
-                    "postal_code": "SE1 7NA",
-                    "country": "England"
-                },
-                "sic_codes": ["06100", "06200"],
-                "officers": [
-                    {
-                        "name": "John Smith",
-                        "officer_role": "director",
-                        "appointed_on": "2020-01-01"
-                    }
-                ],
-                "persons_with_significant_control": [
-                    {
-                        "name": "Royal Dutch Shell plc",
-                        "kind": "corporate-entity-person-with-significant-control",
-                        "natures_of_control": ["ownership-of-shares-75-to-100-percent"]
-                    }
-                ]
-            }
+            if company_status:
+                params["status"] = company_status
         else:
-            return {
-                "items": [
-                    {
-                        "company_number": "00123456",
-                        "title": "Shell UK Limited",
-                        "company_status": "active",
-                        "company_type": "ltd",
-                        "date_of_creation": "1970-01-01"
-                    },
-                    {
-                        "company_number": "00789012",
-                        "title": "BP UK Limited", 
-                        "company_status": "active",
-                        "company_type": "ltd",
-                        "date_of_creation": "1965-03-15"
-                    }
-                ]
-            }
-    
-    def normalize(self, raw_data: Dict[str, Any]) -> Iterable[Dict[str, Any]]:
-        """
-        Normalize Companies House data to company schema
+            return ConnectorResult(
+                success=False,
+                error="Either company_number or search_term must be provided"
+            )
         
-        Args:
-            raw_data: Raw Companies House data
-            
-        Returns:
-            Iterable of normalized company records
-        """
-        # Generate provenance
-        run = new_run("UKCH", "UK Companies House data ingestion")
-        provenance = provenance_fields(
-            source_name="UKCH",
-            run_id=run.run_id,
-            url="https://api.company-information.service.gov.uk/",
-            currency=None,
-            unit=None
+        # Get Basic Auth headers
+        headers = self._get_auth_headers()
+        
+        result = await self.make_request("GET", url, params=params, headers=headers)
+        
+        if not result.success:
+            return result
+        
+        # Parse Companies House response
+        normalized_data = self.normalize_data(result.data)
+        
+        # Create provenance record
+        provenance_record = self.create_provenance_record(
+            source_url=url,
+            data=result.data,
+            original_unit="none",
+            original_currency=None,
+            confidence=0.95,  # Official registry data is highly reliable
+            metadata={
+                "company_number": company_number,
+                "search_term": search_term,
+                "company_status": company_status
+            }
         )
         
-        # Handle search results
+        return ConnectorResult(
+            success=True,
+            data=normalized_data,
+            metadata=result.metadata,
+            provenance_record=provenance_record
+        )
+    
+    def normalize_data(self, raw_data: Any) -> List[Dict[str, Any]]:
+        """Normalize Companies House data to standard format."""
+        if not isinstance(raw_data, dict):
+            return []
+        
+        normalized_records = []
+        
+        # Handle search results (multiple companies)
         if "items" in raw_data:
             companies = raw_data["items"]
         else:
+            # Single company response
             companies = [raw_data]
         
         for company in companies:
             try:
-                company_number = company.get("company_number", "")
-                company_name = company.get("title") or company.get("company_name", "")
+                company_number = company.get("company_number") or company.get("company_number")
+                company_name = company.get("company_name") or company.get("title", "")
                 
-                if not company_number or not company_name:
+                if not company_number:
                     continue
                 
-                # Build addresses array
+                # Build address information
                 addresses = []
                 registered_address = company.get("registered_office_address", {})
                 if registered_address:
+                    address_parts = []
+                    if registered_address.get("address_line_1"):
+                        address_parts.append(registered_address["address_line_1"])
+                    if registered_address.get("address_line_2"):
+                        address_parts.append(registered_address["address_line_2"])
+                    
                     addresses.append({
                         "type": "registered_office",
-                        "street": f"{registered_address.get('address_line_1', '')} {registered_address.get('address_line_2', '')}".strip(),
+                        "street": ", ".join(address_parts),
                         "city": registered_address.get("locality", ""),
                         "state": registered_address.get("region", ""),
                         "country": "United Kingdom",
                         "postal_code": registered_address.get("postal_code", ""),
-                        "latitude": None,
-                        "longitude": None
+                        "address_line_1": registered_address.get("address_line_1", ""),
+                        "address_line_2": registered_address.get("address_line_2", ""),
+                        "locality": registered_address.get("locality", ""),
+                        "region": registered_address.get("region", "")
                     })
                 
                 # Extract ownership information
                 ownership_structure = []
                 psc = company.get("persons_with_significant_control", [])
-                for person in psc:
-                    ownership_structure.append({
-                        "name": person.get("name", ""),
-                        "type": person.get("kind", ""),
-                        "control": person.get("natures_of_control", [])
+                if psc:
+                    for person in psc:
+                        ownership_structure.append({
+                            "name": person.get("name", ""),
+                            "type": person.get("kind", ""),
+                            "control": person.get("natures_of_control", [])
+                        })
+                
+                # Extract officers
+                officers = []
+                officers_list = company.get("officers", {}).get("items", []) if isinstance(company.get("officers"), dict) else company.get("officers", [])
+                for officer in officers_list:
+                    officers.append({
+                        "name": officer.get("name", ""),
+                        "role": officer.get("officer_role", ""),
+                        "appointed_on": officer.get("appointed_on", "")
                     })
                 
-                # Map to company schema
-                company_record = {
+                normalized_record = {
                     "identifier": company_number,
-                    "legal_name": clean_company_name(company_name),
-                    "country": "GBR",
-                    "sector": "Oil & Gas",  # Would be determined by SIC codes
-                    "registration_number": company_number,
-                    "registration_jurisdiction": "GBR",
-                    "addresses": addresses,
+                    "legal_name": company_name,
+                    "company_number": company_number,
                     "company_status": company.get("company_status", ""),
                     "company_type": company.get("company_type", ""),
                     "date_of_creation": company.get("date_of_creation"),
+                    "date_of_dissolution": company.get("date_of_dissolution"),
+                    "country": "GBR",
+                    "registration_number": company_number,
+                    "registration_jurisdiction": "GBR",
+                    "addresses": addresses,
                     "sic_codes": company.get("sic_codes", []),
                     "ownership_structure": ownership_structure,
-                    "confidence_score": 0.9,  # High confidence for official registry data
-                    "data_completeness": 1.0,
-                    "imputation_flag": False
+                    "officers": officers,
+                    "source": "UKCH",
+                    "confidence_score": 0.95,  # Official registry data
+                    "data_completeness": 0.9 if addresses else 0.7
                 }
                 
-                # Add provenance
-                company_record.update(provenance)
-                yield company_record
+                normalized_records.append(normalized_record)
                 
             except Exception as e:
-                logger.error(f"Error normalizing Companies House record: {e}")
+                logger.warning(f"Failed to normalize Companies House record: {e}")
                 continue
-    
-    def map_to_db(self, rows: Iterable[Dict[str, Any]]) -> int:
-        """
-        Map normalized data to companies table
         
-        Args:
-            rows: Normalized company records
-            
-        Returns:
-            Number of records processed
-        """
-        return self.mapper.upsert_companies(rows)
-
-
-
+        return normalized_records
+    
+    async def get_company(self, company_number: str) -> ConnectorResult:
+        """Get specific company by company number."""
+        return await self.fetch_data(company_number=company_number)
+    
+    async def search_companies(self, search_term: str, company_status: str = "active") -> ConnectorResult:
+        """Search for companies by name."""
+        return await self.fetch_data(search_term=search_term, company_status=company_status)
+    
+    async def get_company_officers(self, company_number: str) -> ConnectorResult:
+        """Get officers for a specific company."""
+        url = f"{self.source_config.base_url}/company/{company_number}/officers"
+        headers = self._get_auth_headers()
+        
+        result = await self.make_request("GET", url, headers=headers)
+        
+        if not result.success:
+            return result
+        
+        # Parse officers data
+        officers_data = result.data if isinstance(result.data, dict) else {}
+        officers_list = officers_data.get("items", [])
+        
+        return ConnectorResult(
+            success=True,
+            data=officers_list,
+            metadata=result.metadata
+        )

@@ -10,6 +10,12 @@ from .eia import EIAConnector
 from .comtrade import ComtradeConnector
 from .eiti import EITIConnector
 from .sec_edgar import SECEdgarConnector
+from .aishub import AISHubConnector
+from .lei_gleif import LEIConnector
+from .companies_house import CompaniesHouseConnector
+from .opec import OPECConnector
+from .jodi import JODIConnector
+from .nuprc import NUPRCConnector
 
 __all__ = [
     "BaseConnector",
@@ -17,5 +23,11 @@ __all__ = [
     "EIAConnector",
     "ComtradeConnector",
     "EITIConnector",
-    "SECEdgarConnector"
+    "SECEdgarConnector",
+    "AISHubConnector",
+    "LEIConnector",
+    "CompaniesHouseConnector",
+    "OPECConnector",
+    "JODIConnector",
+    "NUPRCConnector"
 ]

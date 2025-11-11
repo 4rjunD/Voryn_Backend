@@ -1,0 +1,13 @@
+{
+  "source_name": "UN_COMTRADE",
+  "source_url": "https://comtradeapi.un.org/data/v1/get/C/A/HS",
+  "fetch_timestamp": "2025-11-11T00:48:11.435133",
+  "run_id": "a8319ea0-5e09-427f-8bfe-59766add8d60",
+  "raw_blob_path": null,
+  "license_terms": null,
+  "original_currency": "USD",
+  "original_units": "USD",
+  "confidence_score": 0.9,
+  "data_completeness": 1.0,
+  "imputation_flag": false
+}

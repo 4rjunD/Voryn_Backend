@@ -84,11 +84,11 @@ class SourceRegistry:
             ),
             SourceConfig(
                 name="UN_COMTRADE",
-                base_url="https://comtradeapi.un.org/public/v1",  # FREE public API - no subscription key needed
+                base_url="https://comtradeapi.un.org/data/v1",  # Subscription API endpoint
                 role=SourceRole.FEATURE,
-                api_key_env=None,  # No API key required for public API
+                api_key_env="COMTRADE_API_KEY",  # Subscription key required
                 rate_limit=1.0,
-                description="UN Comtrade international trade value data (FREE public API - uses getDA endpoint)"
+                description="UN Comtrade international trade value data (requires subscription key from comtradedeveloper.un.org)"
             ),
             SourceConfig(
                 name="EIA",
@@ -123,11 +123,11 @@ class SourceRegistry:
             ),
             SourceConfig(
                 name="AISHUB",
-                base_url="https://api.aishub.net",
+                base_url="https://www.aishub.net",  # Note: api.aishub.net may not resolve, using www
                 role=SourceRole.FEATURE,
                 api_key_env="AISHUB_API_KEY",
                 rate_limit=1.0,
-                description="AIS vessel tracking and maritime data"
+                description="AIS vessel tracking and maritime data (API endpoint may require verification)"
             )
         ]
         
@@ -135,10 +135,10 @@ class SourceRegistry:
         constraint_sources = [
             SourceConfig(
                 name="EITI",
-                base_url="https://api.eiti.org/api/v2",
+                base_url="https://eiti.org",  # Note: No REST API found, may need data download/scraping
                 role=SourceRole.CONSTRAINT,
                 rate_limit=0.5,
-                description="Extractive Industries Transparency Initiative payment data"
+                description="Extractive Industries Transparency Initiative payment data (may require data download/scraping approach)"
             ),
             SourceConfig(
                 name="FIRS",
@@ -156,9 +156,9 @@ class SourceRegistry:
                 name="SEC_EDGAR",
                 base_url="https://data.sec.gov",  # Base URL for SEC data APIs
                 role=SourceRole.LABEL,
-                rate_limit=0.1,  # 10 requests per second (SEC recommendation)
-                api_key_env="SEC_EMAIL",  # Email identification (not an API key)
-                description="SEC EDGAR U.S. company financial filings (FREE - no API key needed, just email)"
+                rate_limit=10.0,  # 10 requests per second (SEC recommendation)
+                api_key_env=None,  # No API key - uses SEC_EMAIL env var for User-Agent header
+                description="SEC EDGAR U.S. company financial filings (FREE - no API key needed, just SEC_EMAIL env var)"
             )
         ]
         
@@ -166,10 +166,10 @@ class SourceRegistry:
         id_quality_sources = [
             SourceConfig(
                 name="LEI",
-                base_url="https://api.gleif.org/api/v1/lei-records",
+                base_url="https://api.gleif.org",
                 role=SourceRole.ID_QUALITY,
                 rate_limit=0.6,
-                description="Legal Entity Identifier database"
+                description="Legal Entity Identifier database (GLEIF public API)"
             ),
             SourceConfig(
                 name="UKCH",

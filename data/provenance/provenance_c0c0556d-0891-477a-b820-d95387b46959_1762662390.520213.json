@@ -1,0 +1,13 @@
+{
+  "source_name": "UKCH",
+  "source_url": "https://api.company-information.service.gov.uk/search/companies",
+  "fetch_timestamp": "2025-11-08T23:26:30.520161",
+  "run_id": "c0c0556d-0891-477a-b820-d95387b46959",
+  "raw_blob_path": null,
+  "license_terms": null,
+  "original_currency": null,
+  "original_units": "none",
+  "confidence_score": 0.95,
+  "data_completeness": 1.0,
+  "imputation_flag": false
+}

@@ -1,0 +1,13 @@
+{
+  "source_name": "EIA",
+  "source_url": "https://api.eia.gov/v2/petroleum/pri/spt/data/",
+  "fetch_timestamp": "2025-11-11T00:50:13.111447",
+  "run_id": "fcb7bb19-c24c-4161-bfc9-f42e449b2d83",
+  "raw_blob_path": null,
+  "license_terms": null,
+  "original_currency": "USD",
+  "original_units": "USD/bbl",
+  "confidence_score": 0.95,
+  "data_completeness": 1.0,
+  "imputation_flag": false
+}

@@ -1,0 +1,13 @@
+{
+  "source_name": "LEI",
+  "source_url": "https://api.gleif.org/api/v1/lei-records",
+  "fetch_timestamp": "2025-11-08T23:26:34.515206",
+  "run_id": "1a576b3f-f442-4787-a3c1-d17b8e65f1c5",
+  "raw_blob_path": null,
+  "license_terms": null,
+  "original_currency": null,
+  "original_units": null,
+  "confidence_score": 0.95,
+  "data_completeness": 1.0,
+  "imputation_flag": false
+}

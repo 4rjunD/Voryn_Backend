@@ -1,0 +1,12 @@
+{
+  "run_id": "818f97c2-6857-4aed-8a2a-36e0cec783cc",
+  "source": "EIA",
+  "started_at": "2025-11-08T23:27:06.728571",
+  "completed_at": null,
+  "status": "running",
+  "notes": "Auto-generated run",
+  "records_processed": 0,
+  "records_failed": 0,
+  "raw_blob_path": null,
+  "error_message": null
+}

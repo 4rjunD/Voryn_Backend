@@ -1,0 +1,12 @@
+{
+  "run_id": "5a5cc020-57ec-46ac-9489-8de495d57166",
+  "source": "LEI",
+  "started_at": "2025-11-11T00:48:17.917904",
+  "completed_at": null,
+  "status": "running",
+  "notes": "Auto-generated run",
+  "records_processed": 0,
+  "records_failed": 0,
+  "raw_blob_path": null,
+  "error_message": null
+}

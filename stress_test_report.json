@@ -1,0 +1,154 @@
+{
+  "timestamp": "2025-11-08T18:20:27.565299",
+  "summary": {
+    "total_tests": 14,
+    "passed": 4,
+    "failed": 10,
+    "success_rate": 28.57142857142857,
+    "total_duration": 28.65472102165222,
+    "final_memory_mb": 0.0
+  },
+  "test_results": {
+    "Configuration Loading": {
+      "success": true,
+      "message": "9/9 sources loaded",
+      "data": {
+        "missing": []
+      },
+      "duration": 2.4080276489257812e-05,
+      "timestamp": "2025-11-08T18:19:58.910305"
+    },
+    "Connector Instantiation": {
+      "success": true,
+      "message": "9/9 connectors instantiated",
+      "data": {
+        "memory_used_mb": 0.0
+      },
+      "duration": 0.00020813941955566406,
+      "timestamp": "2025-11-08T18:19:58.910521"
+    },
+    "EIA Stress Test": {
+      "success": false,
+      "message": "1/4 tests passed",
+      "data": {},
+      "duration": 3.5968780517578125,
+      "timestamp": "2025-11-08T18:20:02.507430"
+    },
+    "UKCH Stress Test": {
+      "success": false,
+      "message": "1/3 tests passed",
+      "data": {},
+      "duration": 0.8779561519622803,
+      "timestamp": "2025-11-08T18:20:03.385475"
+    },
+    "Comtrade Stress Test": {
+      "success": false,
+      "message": "0/2 tests passed",
+      "data": {},
+      "duration": 2.007680892944336,
+      "timestamp": "2025-11-08T18:20:05.393219"
+    },
+    "SEC EDGAR Stress Test": {
+      "success": false,
+      "message": "2/3 tests passed",
+      "data": {},
+      "duration": 1.0794198513031006,
+      "timestamp": "2025-11-08T18:20:06.472687"
+    },
+    "LEI Stress Test": {
+      "success": false,
+      "message": "0/2 tests passed",
+      "data": {},
+      "duration": 1.7499802112579346,
+      "timestamp": "2025-11-08T18:20:08.222696"
+    },
+    "OPEC Stress Test": {
+      "success": false,
+      "message": "0/1 tests passed",
+      "data": {},
+      "duration": 0.16036081314086914,
+      "timestamp": "2025-11-08T18:20:08.383103"
+    },
+    "JODI Stress Test": {
+      "success": false,
+      "message": "0/1 tests passed",
+      "data": {},
+      "duration": 1.278266191482544,
+      "timestamp": "2025-11-08T18:20:09.661446"
+    },
+    "NUPRC Stress Test": {
+      "success": false,
+      "message": "0/1 tests passed",
+      "data": {},
+      "duration": 7.249497175216675,
+      "timestamp": "2025-11-08T18:20:16.911005"
+    },
+    "Rate Limiting": {
+      "success": true,
+      "message": "10 requests took 5.30s (expected >= 4.0s)",
+      "data": {
+        "avg_request_time": 0.5302796125411987,
+        "total_time": 5.302796125411987
+      },
+      "duration": 5.303400993347168,
+      "timestamp": "2025-11-08T18:20:22.214467"
+    },
+    "Concurrent Connectors": {
+      "success": false,
+      "message": "0/3 connectors succeeded",
+      "data": {
+        "memory_used_mb": 0.0
+      },
+      "duration": 1.096968173980713,
+      "timestamp": "2025-11-08T18:20:23.311511"
+    },
+    "HTTP Client Robustness": {
+      "success": true,
+      "message": "2/2 tests passed",
+      "data": {},
+      "duration": 1.0031769275665283,
+      "timestamp": "2025-11-08T18:20:24.314975"
+    },
+    "Data Normalization": {
+      "success": false,
+      "message": "0/2 tests passed",
+      "data": {},
+      "duration": 3.2498910427093506,
+      "timestamp": "2025-11-08T18:20:27.564934"
+    }
+  },
+  "errors": [
+    {
+      "test": "UKCH Test 1",
+      "error_type": "AttributeError",
+      "error_message": "'ProvenanceTracker' object has no attribute 'create_provenance_record'",
+      "traceback": "Traceback (most recent call last):\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/stress_test_comprehensive.py\", line 348, in stress_test_ukch\n    result = await connector.fetch_data(search_term=\"Shell\")\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/ingest_real/connectors/companies_house.py\", line 90, in fetch_data\n    provenance_record = self.create_provenance_record(\n        source_url=url,\n    ...<8 lines>...\n        }\n    )\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/ingest_real/connectors/base.py\", line 86, in create_provenance_record\n    return self.provenance_manager.create_provenance_record(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'ProvenanceTracker' object has no attribute 'create_provenance_record'\n",
+      "context": {},
+      "timestamp": "2025-11-08T18:20:03.237651"
+    },
+    {
+      "test": "UKCH Test 2",
+      "error_type": "AttributeError",
+      "error_message": "'ProvenanceTracker' object has no attribute 'create_provenance_record'",
+      "traceback": "Traceback (most recent call last):\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/stress_test_comprehensive.py\", line 362, in stress_test_ukch\n    result = await connector.fetch_data(search_term=\"BP\")\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/ingest_real/connectors/companies_house.py\", line 90, in fetch_data\n    provenance_record = self.create_provenance_record(\n        source_url=url,\n    ...<8 lines>...\n        }\n    )\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/ingest_real/connectors/base.py\", line 86, in create_provenance_record\n    return self.provenance_manager.create_provenance_record(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'ProvenanceTracker' object has no attribute 'create_provenance_record'\n",
+      "context": {},
+      "timestamp": "2025-11-08T18:20:03.383236"
+    },
+    {
+      "test": "LEI Test 1",
+      "error_type": "AttributeError",
+      "error_message": "'ProvenanceTracker' object has no attribute 'create_provenance_record'",
+      "traceback": "Traceback (most recent call last):\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/stress_test_comprehensive.py\", line 590, in stress_test_lei\n    result = await connector.fetch_data(country=\"NG\")\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/ingest_real/connectors/lei_gleif.py\", line 73, in fetch_data\n    provenance_record = self.create_provenance_record(\n        source_url=url,\n    ...<8 lines>...\n        }\n    )\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/ingest_real/connectors/base.py\", line 86, in create_provenance_record\n    return self.provenance_manager.create_provenance_record(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'ProvenanceTracker' object has no attribute 'create_provenance_record'\n",
+      "context": {},
+      "timestamp": "2025-11-08T18:20:07.245378"
+    },
+    {
+      "test": "LEI Test 2",
+      "error_type": "AttributeError",
+      "error_message": "'ProvenanceTracker' object has no attribute 'create_provenance_record'",
+      "traceback": "Traceback (most recent call last):\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/stress_test_comprehensive.py\", line 604, in stress_test_lei\n    result = await connector.fetch_data(country=\"NG\")\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/ingest_real/connectors/lei_gleif.py\", line 73, in fetch_data\n    provenance_record = self.create_provenance_record(\n        source_url=url,\n    ...<8 lines>...\n        }\n    )\n  File \"/Users/arjundixit/Downloads/Voryn-Backend1/ingest_real/connectors/base.py\", line 86, in create_provenance_record\n    return self.provenance_manager.create_provenance_record(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'ProvenanceTracker' object has no attribute 'create_provenance_record'\n",
+      "context": {},
+      "timestamp": "2025-11-08T18:20:08.222053"
+    }
+  ]
+}

@@ -18,18 +18,39 @@ logger = logging.getLogger(__name__)
 class SECEdgarConnector(LabelConnector):
     """Connector for SEC EDGAR data sources."""
     
+    # CIK cache: maps company identifiers to CIK codes
+    _cik_cache: Dict[str, str] = {}
+    _ticker_cache: Dict[str, str] = {}  # ticker -> CIK mapping
+    
     def __init__(self, source_config: SourceConfig, **kwargs):
         super().__init__(source_config, **kwargs)
-        self.user_agent = self._get_user_agent()
+        self.user_agent_email = self._get_user_agent_email()
+        self.user_agent_header = self._get_user_agent_header()
+        # SEC allows 10 requests per second
+        # Update rate limit if needed (config has 1.0, but SEC allows 10)
+        if self.http_client:
+            # Note: Rate limiting is handled by http_client based on config
+            # SEC config should have rate_limit=10.0 for optimal performance
+            pass
     
-    def _get_user_agent(self) -> str:
-        """Get user agent for SEC EDGAR requests."""
+    def _get_user_agent_email(self) -> str:
+        """Get email for SEC EDGAR User-Agent header."""
         import os
-        return os.getenv("SEC_EMAIL", "ops@voryn.ai")
+        email = os.getenv("SEC_EMAIL")
+        if not email:
+            logger.warning("SEC_EMAIL not set in environment. Using default email for SEC compliance.")
+            email = "ops@voryn.ai"
+        return email
+    
+    def _get_user_agent_header(self) -> str:
+        """Get properly formatted User-Agent header for SEC EDGAR."""
+        # SEC requires: "AppName ContactEmail"
+        return f"Voryn TRUE Revenue Pipeline {self.user_agent_email}"
     
     async def fetch_data(self,
                         company_cik: Optional[str] = None,
                         company_name: Optional[str] = None,
+                        company_ticker: Optional[str] = None,
                         form_types: Optional[List[str]] = None,
                         start_date: Optional[str] = None,
                         end_date: Optional[str] = None,
@@ -38,8 +59,9 @@ class SECEdgarConnector(LabelConnector):
         Fetch financial filings from SEC EDGAR.
         
         Args:
-            company_cik: Company CIK identifier
+            company_cik: Company CIK identifier (10-digit string)
             company_name: Company name for search
+            company_ticker: Company ticker symbol (e.g., "AAPL", "XOM") - preferred over name
             form_types: List of form types (10-K, 10-Q, etc.)
             start_date: Start date in YYYY-MM-DD format
             end_date: End date in YYYY-MM-DD format
@@ -55,22 +77,31 @@ class SECEdgarConnector(LabelConnector):
         if not end_date:
             end_date = datetime.now().strftime("%Y-%m-%d")
         
-        # If company name provided, search for CIK
-        if company_name and not company_cik:
-            cik_result = await self._search_company_cik(company_name)
-            if cik_result.success and cik_result.data:
-                company_cik = cik_result.data[0].get("cik")
-            else:
+        # Search for CIK if not provided
+        # Priority: ticker > name > existing CIK
+        if not company_cik:
+            if company_ticker:
+                # Try to get CIK from ticker
+                cik = await self.get_cik_by_ticker(company_ticker)
+                if cik:
+                    company_cik = cik
+                else:
+                    # Fallback to name search
+                    if company_name:
+                        cik_result = await self._search_company_cik(company_name, ticker=company_ticker)
+                        if cik_result.success and cik_result.data:
+                            company_cik = cik_result.data[0].get("cik")
+            elif company_name:
+                # Search by name only
+                cik_result = await self._search_company_cik(company_name)
+                if cik_result.success and cik_result.data:
+                    company_cik = cik_result.data[0].get("cik")
+            
+            if not company_cik:
                 return ConnectorResult(
                     success=False,
-                    error=f"Could not find CIK for company: {company_name}"
+                    error=f"Could not find CIK for company: {company_name or company_ticker or 'unknown'}"
                 )
-        
-        if not company_cik:
-            return ConnectorResult(
-                success=False,
-                error="Company CIK is required"
-            )
         
         all_data = []
         errors = []
@@ -108,16 +139,32 @@ class SECEdgarConnector(LabelConnector):
             }
         )
     
-    async def _search_company_cik(self, company_name: str) -> ConnectorResult:
-        """Search for company CIK by name."""
-        # Correct URL for company tickers
-        url = f"https://www.sec.gov/files/company_tickers.json"
+    async def _search_company_cik(self, company_name: str, ticker: Optional[str] = None) -> ConnectorResult:
+        """
+        Search for company CIK by name or ticker.
         
-        # SEC requires proper User-Agent format with email
-        user_agent_header = f"Voryn TRUE Revenue Pipeline {self.user_agent}"
+        Enhanced search that:
+        1. Checks cache first
+        2. Searches by ticker if provided
+        3. Searches by company name
+        4. Caches results for future use
+        """
+        # Check cache first
+        cache_key = ticker or company_name.lower()
+        if cache_key in self._cik_cache:
+            cached_cik = self._cik_cache[cache_key]
+            logger.debug(f"CIK found in cache: {cache_key} -> {cached_cik}")
+            return ConnectorResult(
+                success=True,
+                data=[{"cik": cached_cik, "source": "cache"}],
+                metadata={"search_term": company_name, "ticker": ticker, "cached": True}
+            )
+        
+        # Get company tickers data from SEC
+        url = "https://www.sec.gov/files/company_tickers.json"
         
         headers = {
-            "User-Agent": user_agent_header,
+            "User-Agent": self.user_agent_header,
             "Accept": "application/json"
         }
         
@@ -126,45 +173,103 @@ class SECEdgarConnector(LabelConnector):
         if not result.success:
             return result
         
-        # Search for company in the tickers data
+        matches = []
+        
+        # Parse company tickers data
         if isinstance(result.data, dict):
-            matches = []
-            for cik, company_data in result.data.items():
-                if company_name.lower() in company_data.get("title", "").lower():
-                    matches.append({
-                        "cik": cik,
+            # SEC returns data in format: {"0": {"cik_str": "1234567", "ticker": "AAPL", "title": "Company Name"}, ...}
+            for key, company_data in result.data.items():
+                company_title = company_data.get("title", "").lower()
+                company_ticker = company_data.get("ticker", "").upper()
+                cik_str = str(company_data.get("cik_str", company_data.get("cik", "")))
+                
+                # Search by ticker first (more precise)
+                if ticker and ticker.upper() == company_ticker:
+                    match = {
+                        "cik": cik_str.zfill(10),  # Pad to 10 digits
                         "title": company_data.get("title", ""),
-                        "ticker": company_data.get("ticker", "")
-                    })
+                        "ticker": company_ticker,
+                        "source": "ticker_match"
+                    }
+                    matches.append(match)
+                    # Cache the result
+                    self._cik_cache[ticker.upper()] = match["cik"]
+                    self._cik_cache[company_title] = match["cik"]
+                    self._ticker_cache[company_ticker] = match["cik"]
+                    break
+                
+                # Search by company name (partial match)
+                if company_name.lower() in company_title:
+                    match = {
+                        "cik": cik_str.zfill(10),
+                        "title": company_data.get("title", ""),
+                        "ticker": company_ticker,
+                        "source": "name_match"
+                    }
+                    matches.append(match)
+                    # Cache results
+                    self._cik_cache[company_title] = match["cik"]
+                    if company_ticker:
+                        self._ticker_cache[company_ticker] = match["cik"]
+        
+        if matches:
+            # Cache the first match for quick lookup
+            first_match = matches[0]
+            self._cik_cache[cache_key] = first_match["cik"]
             
             return ConnectorResult(
                 success=True,
                 data=matches,
-                metadata={"search_term": company_name, "matches": len(matches)}
+                metadata={"search_term": company_name, "ticker": ticker, "matches": len(matches)}
             )
         
         return ConnectorResult(
             success=False,
-            error="Could not parse company search results"
+            error=f"Could not find CIK for company: {company_name}" + (f" (ticker: {ticker})" if ticker else "")
         )
+    
+    async def get_cik_by_ticker(self, ticker: str) -> Optional[str]:
+        """Get CIK by ticker symbol (with caching)."""
+        ticker = ticker.upper().strip()
+        
+        # Check cache
+        if ticker in self._ticker_cache:
+            return self._ticker_cache[ticker]
+        
+        # Search for ticker
+        result = await self._search_company_cik(company_name="", ticker=ticker)
+        if result.success and result.data:
+            cik = result.data[0].get("cik")
+            if cik:
+                self._ticker_cache[ticker] = cik
+                return cik
+        
+        return None
     
     async def _fetch_company_filings(self,
                                    company_cik: str,
                                    form_type: str,
                                    start_date: str,
                                    end_date: str) -> ConnectorResult:
-        """Fetch filings for a specific company and form type."""
-        # Correct URL format: https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json
-        url = f"{self.source_config.base_url}/api/xbrl/companyfacts/CIK{company_cik.zfill(10)}.json"
+        """
+        Fetch filings for a specific company and form type.
         
-        # SEC requires proper User-Agent format with email
-        user_agent_header = f"Voryn TRUE Revenue Pipeline {self.user_agent}"
+        Uses the Company Facts API which provides all XBRL data for a company.
+        """
+        # Normalize CIK to 10-digit format
+        cik_normalized = str(company_cik).zfill(10)
         
+        # SEC Company Facts API endpoint
+        url = f"{self.source_config.base_url}/api/xbrl/companyfacts/CIK{cik_normalized}.json"
+        
+        # SEC requires proper User-Agent header with email
         headers = {
-            "User-Agent": user_agent_header,
+            "User-Agent": self.user_agent_header,
             "Accept": "application/json"
         }
         
+        # Rate limiting is handled by http_client
+        # SEC allows 10 requests per second, but we'll respect the config rate_limit
         result = await self.make_request("GET", url, headers=headers)
         
         if not result.success:

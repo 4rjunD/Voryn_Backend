@@ -1,0 +1,12 @@
+{
+  "run_id": "01713799-d10b-403d-8d24-6c078c339790",
+  "source": "UN_COMTRADE",
+  "started_at": "2025-11-11T00:48:12.226752",
+  "completed_at": null,
+  "status": "running",
+  "notes": "Auto-generated run",
+  "records_processed": 0,
+  "records_failed": 0,
+  "raw_blob_path": null,
+  "error_message": null
+}

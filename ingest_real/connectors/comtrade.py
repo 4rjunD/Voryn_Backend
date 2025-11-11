@@ -20,14 +20,15 @@ class ComtradeConnector(FeatureConnector):
     def __init__(self, source_config: SourceConfig, **kwargs):
         super().__init__(source_config, **kwargs)
         self.api_key = self._get_api_key()
-        # API key is optional for public API
-        self.use_public_api = not self.api_key or not source_config.api_key_env
+        # API key is now required for UN Comtrade subscription API
+        if not self.api_key and source_config.api_key_env:
+            logger.warning(f"COMTRADE_API_KEY not found. UN Comtrade now requires subscription key from https://comtradedeveloper.un.org/")
     
     def _get_api_key(self) -> Optional[str]:
-        """Get Comtrade API key from environment (optional for public API)."""
+        """Get Comtrade subscription key from environment."""
         import os
         if not self.source_config.api_key_env:
-            return None  # Public API doesn't need a key
+            return None
         return os.getenv(self.source_config.api_key_env)
     
     async def fetch_data(self,
@@ -108,39 +109,56 @@ class ComtradeConnector(FeatureConnector):
                                trade_flow: str,
                                start_year: int,
                                end_year: int) -> ConnectorResult:
-        """Fetch trade data for specific parameters."""
-        # Use public API endpoint (no subscription key required)
-        if self.use_public_api:
-            # Use getDA endpoint from public v1 API
-            url = f"{self.source_config.base_url}/getDA"
-            params = {
-                "type": "C",
-                "freq": "A",  # Annual data
-                "px": "HS",  # Harmonized System classification
-                "ps": f"{start_year},{end_year}",
-                "r": ",".join(reporter_codes),
-                "p": ",".join(partner_codes) if partner_codes else "all",
-                "cc": ",".join(commodity_codes),
-                "flow": trade_flow,
-                "fmt": "json"
-            }
-        else:
-            # Use subscription API (if user has a paid subscription key)
-            url = f"{self.source_config.base_url}/api/get"
-            params = {
-                "subscription-key": self.api_key,
-                "type": "C",
-                "freq": "A",
-                "px": "HS",
-                "ps": f"{start_year},{end_year}",
-                "r": ",".join(reporter_codes),
-                "p": ",".join(partner_codes) if partner_codes else "all",
-                "cc": ",".join(commodity_codes),
-                "flow": trade_flow,
-                "fmt": "json"
-            }
+        """
+        Fetch trade data for specific parameters.
         
-        result = await self.make_request("GET", url, params=params)
+        Note: UN Comtrade API may now require registration at https://comtradedeveloper.un.org/
+        The connector will try public API first, then use API key if available.
+        """
+        # Use the documented UN Comtrade API format
+        # Format: /data/v1/get/{typeCode}/{freqCode}/{clCode}
+        # typeCode: C (commodities) or S (services)
+        # freqCode: A (annual) or M (monthly)
+        # clCode: HS, SITC, BEC, or EBOPS
+        
+        url = f"{self.source_config.base_url}/get/C/A/HS"  # Commodities, Annual, Harmonized System
+        
+        # Build parameters according to documented format
+        params = {}
+        
+        # Reporter codes (M49 country codes, comma-separated)
+        if reporter_codes:
+            params["reporterCode"] = ",".join(reporter_codes)
+        
+        # Period (years, comma-separated)
+        periods = []
+        for year in range(start_year, end_year + 1):
+            periods.append(str(year))
+        params["period"] = ",".join(periods)
+        
+        # Partner codes (omit if "all" - API doesn't accept "all" as value)
+        # If specific partners requested, include them
+        if partner_codes:
+            params["partnerCode"] = ",".join(partner_codes)
+        # If None/empty, omit partnerCode to get all partners
+        
+        # Commodity codes (comma-separated)
+        if commodity_codes:
+            params["cmdCode"] = ",".join(commodity_codes)
+        
+        # Trade flow (X=exports, M=imports)
+        params["flowCode"] = trade_flow
+        
+        # Include descriptions
+        params["includeDesc"] = "true"
+        
+        # Add subscription key in header (required)
+        headers = {}
+        if self.api_key:
+            # UN Comtrade uses Ocp-Apim-Subscription-Key header
+            headers["Ocp-Apim-Subscription-Key"] = self.api_key
+        
+        result = await self.make_request("GET", url, params=params, headers=headers if headers else None)
         
         if not result.success:
             return result
@@ -177,7 +195,9 @@ class ComtradeConnector(FeatureConnector):
         if not isinstance(raw_data, dict):
             return []
         
-        dataset = raw_data.get("dataset", [])
+        # UN Comtrade API returns data in 'data' field (not 'dataset')
+        # Handle both formats for compatibility
+        dataset = raw_data.get("data", []) or raw_data.get("dataset", [])
         if not dataset:
             return []
         
@@ -185,18 +205,30 @@ class ComtradeConnector(FeatureConnector):
         
         for record in dataset:
             try:
-                # Extract key fields
-                reporter_code = record.get("reporterCode", "")
-                partner_code = record.get("partnerCode", "")
-                commodity_code = record.get("cmdCode", "")
+                # Extract key fields (handle both string and numeric codes)
+                reporter_code = str(record.get("reporterCode", "") or record.get("reporterISO", ""))
+                partner_code = str(record.get("partnerCode", "") or record.get("partnerISO", ""))
+                commodity_code = str(record.get("cmdCode", "") or record.get("classificationCode", ""))
                 trade_flow = record.get("flowCode", "")
-                year = record.get("period", 0)
+                
+                # Period can be string or number
+                period = record.get("period") or record.get("refYear") or record.get("refPeriodId")
+                if period:
+                    # Extract year from period
+                    if isinstance(period, str):
+                        year = int(period[:4]) if len(period) >= 4 else int(period)
+                    elif isinstance(period, int):
+                        year = period if period < 3000 else int(str(period)[:4])
+                    else:
+                        year = 0
+                else:
+                    year = 0
                 
                 # Extract trade values
-                trade_value_usd = record.get("tradeValue", 0)
-                netweight_kg = record.get("netweight", 0)
+                trade_value_usd = record.get("tradeValue", 0) or record.get("primaryValue", 0)
+                netweight_kg = record.get("netweight", 0) or record.get("netWgt", 0)
                 quantity = record.get("qty", 0)
-                quantity_unit = record.get("qtyUnit", "")
+                quantity_unit = record.get("qtyUnit", "") or record.get("qtyUnitCode", "")
                 
                 # Convert to numeric
                 try:

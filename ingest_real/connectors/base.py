@@ -11,10 +11,11 @@ from typing import Dict, Any, List, Optional, Union
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import logging
+import aiohttp
 
 from ..config import SourceConfig
 from ..http_client import HTTPClient, get_http_client
-from ..provenance import ProvenanceManager, get_provenance_manager
+from ..provenance import ProvenanceTracker
 from ..utils import DataParser, UnitConverter, safe_float, safe_int
 
 logger = logging.getLogger(__name__)
@@ -36,9 +37,9 @@ class ConnectorResult:
 class BaseConnector(ABC):
     """Base class for all data source connectors."""
     
-    def __init__(self, source_config: SourceConfig, provenance_manager: Optional[ProvenanceManager] = None):
+    def __init__(self, source_config: SourceConfig, provenance_manager: Optional[ProvenanceTracker] = None):
         self.source_config = source_config
-        self.provenance_manager = provenance_manager or get_provenance_manager()
+        self.provenance_manager = provenance_manager or ProvenanceTracker()
         self.http_client = get_http_client(
             source_config.name,
             rate_limit=source_config.rate_limit,
@@ -82,59 +83,109 @@ class BaseConnector(ABC):
                                 confidence: Optional[float] = None,
                                 metadata: Optional[Dict[str, Any]] = None) -> Any:
         """Create provenance record for data."""
-        return self.provenance_manager.create_provenance_record(
+        run_id = getattr(self, '_current_run_id', None)
+        if not run_id:
+            # Create a temporary run ID if none exists
+            run_id = self.provenance_manager.start_run(self.source_config.name, "Auto-generated run")
+        
+        return self.provenance_manager.record_provenance(
+            run_id=run_id,
             source_name=self.source_config.name,
             source_url=source_url,
-            ingestion_run_id=getattr(self, '_current_run_id', 'unknown'),
-            original_unit=original_unit,
+            original_units=original_unit,
             original_currency=original_currency,
-            confidence=confidence,
-            data=data,
-            metadata=metadata
+            confidence_score=confidence or 1.0
         )
     
     async def make_request(self, 
                           method: str,
                           url: str,
                           **kwargs) -> ConnectorResult:
-        """Make HTTP request with error handling."""
+        """
+        Make HTTP request with error handling.
+        
+        Properly handles response lifecycle to avoid connection closed errors.
+        """
         try:
-            async with self.http_client as client:
-                response = await client.request(method, url, **kwargs)
+            # Ensure HTTP client session is ready
+            await self.http_client._ensure_session()
+            
+            # Make request (http_client handles retries)
+            response = await self.http_client.request(method, url, **kwargs)
+            
+            # Read response data while response is still open
+            # Check response status
+            status = response.status
+            reason = response.reason
+            
+            if status >= 400:
+                try:
+                    error_text = await response.text()
+                except:
+                    error_text = "Could not read error response"
+                finally:
+                    # Always close the response
+                    if not response.closed:
+                        response.close()
                 
-                # Check response status
-                if response.status >= 400:
-                    return ConnectorResult(
-                        success=False,
-                        error=f"HTTP {response.status}: {response.reason}",
-                        metadata={"status_code": response.status}
-                    )
-                
-                # Parse response content
-                content_type = response.headers.get('content-type', '').lower()
-                
+                return ConnectorResult(
+                    success=False,
+                    error=f"HTTP {status}: {reason}",
+                    metadata={
+                        "status_code": status,
+                        "error_detail": error_text[:200] if error_text else None
+                    }
+                )
+            
+            # Parse response content
+            content_type = response.headers.get('content-type', '').lower()
+            
+            try:
+                # Read data based on content type
                 if 'application/json' in content_type:
                     data = await response.json()
                 elif 'text/csv' in content_type:
                     text = await response.text()
                     data = self.data_parser.parse_csv(text)
-                elif 'text/plain' in content_type:
+                elif 'text/plain' in content_type or 'text/html' in content_type:
                     data = await response.text()
                 else:
-                    data = await response.read()
+                    # Try JSON first, fallback to text
+                    try:
+                        data = await response.json()
+                    except:
+                        data = await response.text()
+            finally:
+                # Always close the response after reading
+                if not response.closed:
+                    response.close()
+            
+            return ConnectorResult(
+                success=True,
+                data=data,
+                metadata={
+                    "status_code": response.status,
+                    "content_type": content_type,
+                    "content_length": len(str(data)) if data else 0
+                }
+            )
                 
-                return ConnectorResult(
-                    success=True,
-                    data=data,
-                    metadata={
-                        "status_code": response.status,
-                        "content_type": content_type,
-                        "content_length": len(str(data))
-                    }
-                )
-                
-        except Exception as e:
+        except aiohttp.ClientError as e:
             logger.error(f"Request failed for {self.source_config.name}: {e}")
+            return ConnectorResult(
+                success=False,
+                error=f"Connection error: {str(e)}",
+                metadata={"exception_type": type(e).__name__}
+            )
+        except asyncio.TimeoutError as e:
+            logger.error(f"Request timeout for {self.source_config.name}: {e}")
+            return ConnectorResult(
+                success=False,
+                error=f"Request timeout: {str(e)}",
+                metadata={"exception_type": "TimeoutError"}
+            )
+        except Exception as e:
+            logger.error(f"Request failed for {self.source_config.name}: {e}", exc_info=True)
             return ConnectorResult(
                 success=False,
                 error=str(e),
@@ -179,7 +230,11 @@ class BaseConnector(ABC):
     
     async def close(self):
         """Close the connector and clean up resources."""
-        await self.http_client.close()
+        try:
+            if hasattr(self, 'http_client') and self.http_client:
+                await self.http_client.close()
+        except Exception:
+            pass  # Ignore errors during cleanup
 
 class FeatureConnector(BaseConnector):
     """Base class for FEATURE role connectors."""

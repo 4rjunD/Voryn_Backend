@@ -1,0 +1,12 @@
+{
+  "run_id": "4e186fd8-a1be-4a44-b3ce-ec56b246a82e",
+  "source": "SEC_EDGAR",
+  "started_at": "2025-11-11T00:49:44.079285",
+  "completed_at": null,
+  "status": "running",
+  "notes": "Auto-generated run",
+  "records_processed": 0,
+  "records_failed": 0,
+  "raw_blob_path": null,
+  "error_message": null
+}
